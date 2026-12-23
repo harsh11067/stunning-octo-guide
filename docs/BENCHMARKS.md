@@ -7,25 +7,25 @@ CPU is the instruction budget the transaction declared after its final simulatio
 <!-- testnet:start -->
 | Row | Operation | CPU instructions | % of limit | Fee charged (XLM) | Tx bytes |
 |---|---|---|---|---|---|
-| 1 | deploy via factory at the predicted address | 1,873,421 | 0.5% | 0.09936 | 592 |
+| 1 | deploy via factory at the predicted address | 1,872,277 | 0.5% | 0.10177 | 592 |
 | 2 | Classical: Ed25519 spends 10 XLM | 1,867,248 | 0.5% | 0.00100 | 1,024 |
-| 3 | ARM: commit ML-DSA-65 key with proof of possession, canary, sunset 2030 | 6,719,885 | 1.7% | 0.10155 | 12,644 |
-| 6 | session key spends 5 XLM within its cap | 2,665,749 | 0.7% | 0.00121 | 1,220 |
-| 6a | add a session key capped at 5 XLM per hour | 6,266,557 | 1.6% | 0.10491 | 6,676 |
-| 8 | begin migration with Ed25519 + ML-DSA → Hybrid | 6,022,134 | 1.5% | 0.00279 | 6,028 |
+| 3 | ARM: commit ML-DSA-65 key with proof of possession, canary, sunset 2030 | 6,720,405 | 1.7% | 0.10394 | 12,644 |
+| 6 | session key spends 5 XLM within its cap | 2,665,073 | 0.7% | 0.00121 | 1,220 |
+| 6a | add a session key capped at 5 XLM per hour | 6,266,973 | 1.6% | 0.10741 | 6,676 |
+| 8 | begin migration with Ed25519 + ML-DSA → Hybrid | 6,021,926 | 1.5% | 0.00281 | 6,028 |
 | 9b | Hybrid: Ed25519 + ML-DSA spend | 4,908,066 | 1.2% | 0.00225 | 6,336 |
-| 10 | finalize → PostQuantum, Ed25519 key deleted on chain | 6,012,813 | 1.5% | 0.00201 | 6,036 |
+| 10 | finalize → PostQuantum, Ed25519 key deleted on chain | 6,012,605 | 1.5% | 0.00201 | 6,036 |
 | 12a | PostQuantum: ML-DSA-65 spends 1 XLM | 4,094,901 | 1.0% | 0.00221 | 6,260 |
-| 13a | 2 of 2 post-quantum guardians start a recovery | 13,308,740 | 3.3% | 0.07948 | 28,148 |
+| 13a | 2 of 2 post-quantum guardians start a recovery | 13,309,988 | 3.3% | 0.08123 | 28,148 |
 | 13b | the owner vetoes it | 6,084,407 | 1.5% | 0.00216 | 6,100 |
 | 14 | anyone executes it after the delay | 1,513,929 | 0.4% | 0.00057 | 508 |
-| 14a | guardians start a second recovery | 13,308,740 | 3.3% | 0.07948 | 28,148 |
+| 14a | guardians start a second recovery | 13,309,988 | 3.3% | 0.08123 | 28,148 |
 | 14c | the recovered key spends | 4,082,677 | 1.0% | 0.00221 | 6,260 |
-| 15 | sync_canaries (permissionless) → LOCKDOWN | 1,924,288 | 0.5% | 0.01039 | 484 |
-| 15a | Armed: Ed25519 works while the canary is alive | 3,103,109 | 0.8% | 0.00128 | 1,156 |
-| 15b | SIMULATION canary trips and pays its bounty | 1,699,299 | 0.4% | 0.01082 | 656 |
+| 15 | sync_canaries (permissionless) → LOCKDOWN | 1,924,288 | 0.5% | 0.01063 | 484 |
+| 15a | Armed: Ed25519 works while the canary is alive | 3,100,041 | 0.8% | 0.00128 | 1,156 |
+| 15b | SIMULATION canary trips and pays its bounty | 1,694,983 | 0.4% | 0.01106 | 656 |
 | 16b | ML-DSA still controls the account | 4,110,656 | 1.0% | 0.00221 | 6,260 |
-| 18a | break-glass: WOTS signature installs a new PQ key and sheet | 12,944,488 | 3.2% | 0.00580 | 13,944 |
+| 18a | break-glass: WOTS signature installs a new PQ key and sheet | 12,946,204 | 3.2% | 0.00583 | 13,944 |
 <!-- testnet:end -->
 
 ## What it means

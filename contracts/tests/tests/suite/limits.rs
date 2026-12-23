@@ -261,3 +261,42 @@ fn risk_is_unbounded_without_a_sunset() {
         None
     );
 }
+
+#[test]
+fn windows_stay_aligned_after_a_long_silence() {
+    let w = World::armed();
+    let start = w.client().config().allowances.get(0).unwrap().window_start;
+    w.advance(start + 2 * PERIOD + PERIOD / 2 - w.now());
+    w.spend(w.c(), CAP).unwrap();
+    let a = w.client().config().allowances.get(0).unwrap();
+    assert_eq!((a.window_start, a.spent), (start + 2 * PERIOD, CAP));
+    // The window ends on the grid, not one period after the first spend.
+    w.advance(PERIOD / 2 - 1);
+    assert!(w.spend(w.c(), 1).is_err());
+    w.advance(1);
+    w.spend(w.c(), CAP).unwrap();
+}
+
+#[test]
+fn burns_count_like_transfers_and_approvals_are_no_spend() {
+    let w = World::armed();
+    let one = |f: &str, args| vec![&w.env, w.ctx(&w.token, f, args)];
+    let burn = |n: i128| one("burn", (w.acct.clone(), n).into_val(&w.env));
+    w.check(w.c(), &burn(CAP)).unwrap();
+    deny(&w, w.c(), burn(1), QuantaError::AllowanceExceeded);
+    let approve = (w.acct.clone(), w.sink.clone(), 1i128, w.now() + 5).into_val(&w.env);
+    deny(
+        &w,
+        w.c(),
+        one("approve", approve),
+        QuantaError::InsufficientSignature,
+    );
+}
+
+#[test]
+fn a_pq_signature_means_nothing_before_arming() {
+    let w = World::new();
+    let ctxs = vec![&w.env, transfer(&w, &w.token, 1)];
+    deny(&w, w.p(), ctxs.clone(), QuantaError::NotArmed);
+    deny(&w, w.cp(), ctxs, QuantaError::NotArmed);
+}

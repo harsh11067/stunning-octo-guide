@@ -122,3 +122,30 @@ fn nums_key_is_a_usable_target() {
     assert!(!point.is_weak());
     assert!(point.to_edwards().is_torsion_free());
 }
+
+#[test]
+fn an_empty_canary_trips_without_a_payout_event() {
+    use soroban_sdk::testutils::Events as _;
+    let w = World::new();
+    let claimant = Address::generate(&w.env);
+    let sig = signed(&w, &claimant);
+    w.canary().trip(&claimant, &sig);
+    let events = w.env.events().all().filter_by_contract(&w.canary);
+    assert_eq!(events.events().len(), 1);
+    assert_eq!(w.canary().claim(), 0);
+}
+
+#[test]
+fn funding_keeps_the_canary_alive() {
+    use soroban_sdk::testutils::storage::Instance as _;
+    const DAY: u32 = 17_280;
+    let w = World::new();
+    let ttl = || {
+        w.env
+            .as_contract(&w.canary, || w.env.storage().instance().get_ttl())
+    };
+    assert_eq!(ttl(), 120 * DAY);
+    w.advance(90 * DAY); // exactly 30 days left: the threshold
+    fund(&w, 1);
+    assert_eq!(ttl(), 120 * DAY);
+}

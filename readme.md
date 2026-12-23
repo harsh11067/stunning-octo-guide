@@ -76,39 +76,39 @@ Services (each works without configuration; options in `.env.example`): `npm run
 Every row is a testnet transaction. The attacks are really submitted, with valid fees and enough resources, and the script only accepts them if they fail on chain with exactly this error.
 
 <!-- proof:start -->
-Run of 2026-12-23 03:57 UTC.
+Run of 2026-12-23 04:36 UTC.
 
 | # | Step | Outcome on chain | Tx |
 |---|---|---|---|
-| 1 | deploy via factory at the predicted address | ✅ | [`b9900b17…`](https://stellar.expert/explorer/testnet/tx/b9900b17e40b992b152fc32e7f52384d3ff679d122969dc672a1ab80a9f8c920) |
-| 2 | Classical: Ed25519 spends 10 XLM | ✅ | [`d59ace74…`](https://stellar.expert/explorer/testnet/tx/d59ace742b91d230416d937535d786a7e38e7e9c98c21d7ee5ea08f234bcbb27) |
-| 3 | ARM: commit ML-DSA-65 key with proof of possession, canary, sunset 2030 | ✅ | [`975a3af3…`](https://stellar.expert/explorer/testnet/tx/975a3af3aa6fd68339f2721046bc8b196e9b5b77c2712bf2af23ad5c6e094fbb) |
-| 4 | Armed: forged Ed25519 tries to replace the PQ key | ❌ `InsufficientSignature` | [`e86fa28c…`](https://stellar.expert/explorer/testnet/tx/e86fa28c8222fb50e31176425957c7f76265902f78822a07c3362fbcac067c4c) |
-| 5 | Armed: Ed25519 spends above its allowance | ❌ `AllowanceExceeded` | [`210212ae…`](https://stellar.expert/explorer/testnet/tx/210212ae22f7cace51021332bbd88ce6fe9118f098ced8b0a5f711b46a5e8944) |
-| 6 | session key spends 5 XLM within its cap | ✅ | [`93a65f3d…`](https://stellar.expert/explorer/testnet/tx/93a65f3df9f59d9ba16924d0e26c40b8d19c2d6694bedd171efbb38a751266bd) |
-| 6a | add a session key capped at 5 XLM per hour | ✅ | [`c9ebfb44…`](https://stellar.expert/explorer/testnet/tx/c9ebfb443d53cc57f43963841bf2e3a377df1df5095a925bb17c35d5419d363c) |
-| 7 | session key exceeds its cap | ❌ `SessionCapExceeded` | [`672003a3…`](https://stellar.expert/explorer/testnet/tx/672003a336d254d2f7ca6c640594b03bc7c1f4515521a56a39edca5c8ea7eee2) |
-| 8 | begin migration with Ed25519 + ML-DSA → Hybrid | ✅ | [`c606e96b…`](https://stellar.expert/explorer/testnet/tx/c606e96bedeaf7721666640d75bee24ef1f853244e0ee87b2c0ec9d679973cfc) |
-| 9 | Hybrid: Ed25519 alone tries to spend | ❌ `InsufficientSignature` | [`5c1721f6…`](https://stellar.expert/explorer/testnet/tx/5c1721f619098eb7f21346d911d05c95dd645bc29babd375285cb84c4dfb57ef) |
-| 9b | Hybrid: Ed25519 + ML-DSA spend | ✅ | [`47b014e4…`](https://stellar.expert/explorer/testnet/tx/47b014e4db6a2ef9a5a2d92bc93f4f325490c3be87df3965ce3c2eae9b5707d6) |
-| 10 | finalize → PostQuantum, Ed25519 key deleted on chain | ✅ | [`09b134af…`](https://stellar.expert/explorer/testnet/tx/09b134af62474b0a688521806b292c9b8499524dab7c3456fca4c57da3fb09a0) |
-| 11 | the old Ed25519 key signs a fresh transfer | ❌ `NoClassicalKey` | [`e32752af…`](https://stellar.expert/explorer/testnet/tx/e32752af1dfbcb69caa912edaa509f35da2cecd44dcb8517f8a6f0ac8584db66) |
-| 12 | replay of that exact signed authorization | ❌ `NonceUsed` | [`4ca04e04…`](https://stellar.expert/explorer/testnet/tx/4ca04e04d109256ad9fd4e4c8c55e8aa1dda50413efd9c45739f9c1dcfe1277e) |
-| 12a | PostQuantum: ML-DSA-65 spends 1 XLM | ✅ | [`b4715b96…`](https://stellar.expert/explorer/testnet/tx/b4715b96de14ee0d6b2f55f4b9d89224941268f4912b3c425c0395010994ea40) |
-| 13a | 2 of 2 post-quantum guardians start a recovery | ✅ | [`bce6fedd…`](https://stellar.expert/explorer/testnet/tx/bce6fedd2b7828dfef3e40b68ecb49d5bb2ddd5f084dd55b1aa08b9b62dee974) |
-| 13b | the owner vetoes it | ✅ | [`0b131620…`](https://stellar.expert/explorer/testnet/tx/0b1316205a20695305476be8badf45c122217ebfc01239dc1df243340cb8d30b) |
-| 14 | anyone executes it after the delay | ✅ | [`50a79573…`](https://stellar.expert/explorer/testnet/tx/50a7957344c40ff6a227923e8421f209d0980dd0cf6a14d0618133af902596b9) |
-| 14a | guardians start a second recovery | ✅ | [`bb0cf5d7…`](https://stellar.expert/explorer/testnet/tx/bb0cf5d7329abf53c4ccef90ca0c4740680f137e40a4d258fd684b2498887796) |
-| 14b | executing before the delay has passed | ❌ `RecoveryNotReady` | [`bcf85950…`](https://stellar.expert/explorer/testnet/tx/bcf859507ec5c4817dca4c83b2b2a7a64d9b495c73fcb8f2dd7fbbc916d324fb) |
-| 14c | the recovered key spends | ✅ | [`44ba276e…`](https://stellar.expert/explorer/testnet/tx/44ba276ea03ee84607cda0ae0633a6c8baf6a2eac0da04f8d92ac8ecef8c8e91) |
-| 15 | sync_canaries (permissionless) → LOCKDOWN | ✅ | [`e4aa7684…`](https://stellar.expert/explorer/testnet/tx/e4aa768436b71d0e677b4cf469a38601badbe206fa1659f2ade5ec77028a8279) |
-| 15a | Armed: Ed25519 works while the canary is alive | ✅ | [`35c3b6aa…`](https://stellar.expert/explorer/testnet/tx/35c3b6aaf92ae42ce0678388aa56fd328cb220ecd5a968e6d54a99b615c4bbbc) |
-| 15b | SIMULATION canary trips and pays its bounty | ✅ | [`da1a86b1…`](https://stellar.expert/explorer/testnet/tx/da1a86b12d8b3a6f6b0c41164737c930e60e49b81d182b10798a5a33050b5817) |
-| 16 | Ed25519 spend after lockdown | ❌ `LockedDown` | [`5cc61031…`](https://stellar.expert/explorer/testnet/tx/5cc61031565a3ecfd4fd545212901defbca31c313a5995319c08841b3a403438) |
-| 16b | ML-DSA still controls the account | ✅ | [`c0f9012b…`](https://stellar.expert/explorer/testnet/tx/c0f9012b2b3731ef7567b04072d5e024b8ff26da05da277d52c90221d9cc44f6) |
-| 17 | front-runner submits a copied canary signature | ❌ `InvalidSignature` | [`96d7a675…`](https://stellar.expert/explorer/testnet/tx/96d7a675d195fb53004d0d6facfffaf8424c22f97f045a0687b5f6d3ae9970e4) |
-| 18 | the same sheet is used a second time | ❌ `BreakGlassInvalid` | [`324fa7ab…`](https://stellar.expert/explorer/testnet/tx/324fa7ab80e70bb0c7da842761c0ff246b6f4427cb225fc4f8451b13feeb43a9) |
-| 18a | break-glass: WOTS signature installs a new PQ key and sheet | ✅ | [`150ca4fe…`](https://stellar.expert/explorer/testnet/tx/150ca4fe2fdad497fee54edb560d58e72f172a7a379b47ab987c8ca5b0524246) |
+| 1 | deploy via factory at the predicted address | ✅ | [`b98f4cea…`](https://stellar.expert/explorer/testnet/tx/b98f4ceab65bfe49dc80fb5d71a20607374d1ba088cf1f05505a8678bb674e5b) |
+| 2 | Classical: Ed25519 spends 10 XLM | ✅ | [`3132dd4e…`](https://stellar.expert/explorer/testnet/tx/3132dd4ef9e0a8e0347e4266d0e551f650b1142f72fb2998011f2c46c3a0c838) |
+| 3 | ARM: commit ML-DSA-65 key with proof of possession, canary, sunset 2030 | ✅ | [`549c1930…`](https://stellar.expert/explorer/testnet/tx/549c1930dd59808299e8992d3d1485285ffc8bb2fa0f4c36b2d6cdad132d1dd4) |
+| 4 | Armed: forged Ed25519 tries to replace the PQ key | ❌ `InsufficientSignature` | [`2784968a…`](https://stellar.expert/explorer/testnet/tx/2784968abab964d2e0da8fc78ecdfa1c7100a8e450ff817b6434534a9f0eae90) |
+| 5 | Armed: Ed25519 spends above its allowance | ❌ `AllowanceExceeded` | [`db70761b…`](https://stellar.expert/explorer/testnet/tx/db70761bcc5e9ba9690360188685101d2cf14fe7d7cec8f5d7a1996b8fa27170) |
+| 6 | session key spends 5 XLM within its cap | ✅ | [`d133e55b…`](https://stellar.expert/explorer/testnet/tx/d133e55bf1abfb2a4062662e7716c60a9a284c38c6ed7c014353eb276d8e251c) |
+| 6a | add a session key capped at 5 XLM per hour | ✅ | [`46a065a3…`](https://stellar.expert/explorer/testnet/tx/46a065a342c164368f026a45a22887fe214e41731f06a8643f10b1598b4f9ab0) |
+| 7 | session key exceeds its cap | ❌ `SessionCapExceeded` | [`fb80453f…`](https://stellar.expert/explorer/testnet/tx/fb80453f0528034a3a10bed4ae84648535c8fb8eb9b9443acd8d1326c2126221) |
+| 8 | begin migration with Ed25519 + ML-DSA → Hybrid | ✅ | [`7d162f1a…`](https://stellar.expert/explorer/testnet/tx/7d162f1a12e0d02e065d8551f22c4bed7d01d8c711a82217c2cc3ed5203760af) |
+| 9 | Hybrid: Ed25519 alone tries to spend | ❌ `InsufficientSignature` | [`9325dc4a…`](https://stellar.expert/explorer/testnet/tx/9325dc4a6a11872c56e58811f31fb7b1e936f7954830e374b03dd29cda2a7dc9) |
+| 9b | Hybrid: Ed25519 + ML-DSA spend | ✅ | [`bb8aea72…`](https://stellar.expert/explorer/testnet/tx/bb8aea72b72bea3f0ea4046e5dc1b8875175d9b18a1302c7dd683f0b0aa76653) |
+| 10 | finalize → PostQuantum, Ed25519 key deleted on chain | ✅ | [`abe740e3…`](https://stellar.expert/explorer/testnet/tx/abe740e3739fa92b6ff02a77fef6dbb642e0aac9e6ed7d3a43fd23dbcb0636e2) |
+| 11 | the old Ed25519 key signs a fresh transfer | ❌ `NoClassicalKey` | [`4641d3ed…`](https://stellar.expert/explorer/testnet/tx/4641d3ed7fe57c4ce00030a2fe9275ea9e21a59e2a7839970e772fa3085af494) |
+| 12 | replay of that exact signed authorization | ❌ `NonceUsed` | [`c6074438…`](https://stellar.expert/explorer/testnet/tx/c60744381df4aabc16f6d10d43048075befa4be6a15b9408dd36aa9ef25549b4) |
+| 12a | PostQuantum: ML-DSA-65 spends 1 XLM | ✅ | [`ca27b3a1…`](https://stellar.expert/explorer/testnet/tx/ca27b3a1388b5c170ac206ae00ebce260c0f4a6be25d5740425a75a8b84da258) |
+| 13a | 2 of 2 post-quantum guardians start a recovery | ✅ | [`b6eae701…`](https://stellar.expert/explorer/testnet/tx/b6eae70116bdd5f5a99e005607fe999e56c04aec68e90878fee8aa39c062d383) |
+| 13b | the owner vetoes it | ✅ | [`1c553a5c…`](https://stellar.expert/explorer/testnet/tx/1c553a5cb45419a458b38047bf1ce0318e4ada8aaf9d94edcc30fe1ebf2b2873) |
+| 14 | anyone executes it after the delay | ✅ | [`6c98c2d0…`](https://stellar.expert/explorer/testnet/tx/6c98c2d07c98b66461b8dbfffc9fc804eb5713e5ca357bf87d9f84e1a0b2d2af) |
+| 14a | guardians start a second recovery | ✅ | [`15b7ab0c…`](https://stellar.expert/explorer/testnet/tx/15b7ab0c0970ee51c92fa996e5d76c212690b891cb64567f7761cdab0e270c11) |
+| 14b | executing before the delay has passed | ❌ `RecoveryNotReady` | [`f82a9188…`](https://stellar.expert/explorer/testnet/tx/f82a918807021d3dd237ba31342a312a362c09bb3976449c1c826348ae303a73) |
+| 14c | the recovered key spends | ✅ | [`d7dbde7a…`](https://stellar.expert/explorer/testnet/tx/d7dbde7afb7086ebc35e2b5155de06c3e189b77801d4a1a7a06365c81920eaaa) |
+| 15 | sync_canaries (permissionless) → LOCKDOWN | ✅ | [`cb6472b5…`](https://stellar.expert/explorer/testnet/tx/cb6472b58f3b31a409c7118c2710365643bddf6489da9babe762a08ecf157c02) |
+| 15a | Armed: Ed25519 works while the canary is alive | ✅ | [`bfe460c4…`](https://stellar.expert/explorer/testnet/tx/bfe460c45305ab1ca94d708cc2f2a0903f9cdd0cfaafae774e825ed7f0946595) |
+| 15b | SIMULATION canary trips and pays its bounty | ✅ | [`41fbdf87…`](https://stellar.expert/explorer/testnet/tx/41fbdf87e98a5c827741e05ae3d2c414e24a3de23e2e9c0d4a8a822a3db2ff70) |
+| 16 | Ed25519 spend after lockdown | ❌ `LockedDown` | [`94ec2bf1…`](https://stellar.expert/explorer/testnet/tx/94ec2bf1071c6dd42f4f17f906cef6e5b4ecb988fdc997762b90a0b216bb881e) |
+| 16b | ML-DSA still controls the account | ✅ | [`582b8ba8…`](https://stellar.expert/explorer/testnet/tx/582b8ba8435359b8fed00fa65f538abcc6d8ce71cfb174ec1a3f309173c77575) |
+| 17 | front-runner submits a copied canary signature | ❌ `InvalidSignature` | [`084f58de…`](https://stellar.expert/explorer/testnet/tx/084f58de912013d0f343ede36caf718787312f28b899e138e5a40c576a2c0260) |
+| 18 | the same sheet is used a second time | ❌ `BreakGlassInvalid` | [`bf94911d…`](https://stellar.expert/explorer/testnet/tx/bf94911dd4cdbfa473fdcb11b3d127fdb9263e4ef42db6b0c03b4a672a6f8888) |
+| 18a | break-glass: WOTS signature installs a new PQ key and sheet | ✅ | [`c59ea831…`](https://stellar.expert/explorer/testnet/tx/c59ea831a233180373b4067581ba18164bd5400a3913a918abbe90592e0f5692) |
 <!-- proof:end -->
 
 The delays are shortened so that the demo finishes: the guardian delay is 10 ledgers and the hybrid phase 1 ledger. Rows 15 to 17 use a **simulation** canary whose key is public. Nobody has broken Ed25519.
@@ -120,8 +120,8 @@ The delays are shortened so that the demo finishes: the guardian delay is 10 led
 |---|---|
 | `quanta-factory` | [`CBGLUBI6UJHE74OBEB3PPS46Z44X7AJUJSA2EJNVTZQCP2YVNKA3DJL6`](https://stellar.expert/explorer/testnet/contract/CBGLUBI6UJHE74OBEB3PPS46Z44X7AJUJSA2EJNVTZQCP2YVNKA3DJL6) |
 | `quantum-canary`, the **real** one: nobody knows its key | [`CCGU5SBDES6XP3AGTPAOSLBWLR6UUQSQJHFSKAEBXFJNFI7U3D524FDG`](https://stellar.expert/explorer/testnet/contract/CCGU5SBDES6XP3AGTPAOSLBWLR6UUQSQJHFSKAEBXFJNFI7U3D524FDG) |
-| Example `quanta-account`, now PostQuantum | [`CAYVUBD7Q5QSUTHHXM6RW2LDZ6DU4OBA4O22XMPKEE2JKMDXIHX5VKPF`](https://stellar.expert/explorer/testnet/contract/CAYVUBD7Q5QSUTHHXM6RW2LDZ6DU4OBA4O22XMPKEE2JKMDXIHX5VKPF) |
-| Demo canary, **SIMULATION**: its key is public | [`CD535ASKDDPZ4VLVMQ6SS4KAHM4DPUZMRZSUAKVVFANDJQMW5AW53XW7`](https://stellar.expert/explorer/testnet/contract/CD535ASKDDPZ4VLVMQ6SS4KAHM4DPUZMRZSUAKVVFANDJQMW5AW53XW7) |
+| Example `quanta-account`, now PostQuantum | [`CC6BUVGEQVILUKZQA46DRRV7GL6OUQTMCWBYHACSWQPAKWPZIFJ6NTHH`](https://stellar.expert/explorer/testnet/contract/CC6BUVGEQVILUKZQA46DRRV7GL6OUQTMCWBYHACSWQPAKWPZIFJ6NTHH) |
+| Demo canary, **SIMULATION**: its key is public | [`CC6DMBVKBHKYDAWUZEYZBJGOPT2SXKBN5UWEKAUAU6IU4IIUXW6RDC6Y`](https://stellar.expert/explorer/testnet/contract/CC6DMBVKBHKYDAWUZEYZBJGOPT2SXKBN5UWEKAUAU6IU4IIUXW6RDC6Y) |
 <!-- contracts:end -->
 
 **Verify the canary key yourself:** `npm run verify` recomputes the target point from the published string with RFC 9380 `edwards25519_XMD:SHA-512_ELL2_RO_` and compares it to the on-chain value.

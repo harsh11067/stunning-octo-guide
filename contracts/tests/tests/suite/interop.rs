@@ -26,7 +26,8 @@ fn arr<const N: usize>(v: &Value) -> [u8; N] {
 #[test]
 fn ml_dsa_matches_noble_and_the_host() {
     let (env, v) = (Env::default(), vectors());
-    env.ledger().with_mut(|l| l.network_id = arr(&v["network_id"]));
+    env.ledger()
+        .with_mut(|l| l.network_id = arr(&v["network_id"]));
     let account = Address::from_str(&env, v["account"].as_str().unwrap());
     for c in v["mldsa"].as_array().unwrap() {
         let alg = match c["alg"].as_u64().unwrap() {
@@ -46,7 +47,10 @@ fn ml_dsa_matches_noble_and_the_host() {
         alg.verify(&env, &sig(&c["signature"]), &msg, AUTH_CONTEXT);
 
         let hash = key.key_ref(&env).pk_hash;
-        assert_eq!(to_vec(&pop::message(&env, &account, alg, &hash)), bytes(&c["pop_message"]));
+        assert_eq!(
+            to_vec(&pop::message(&env, &account, alg, &hash)),
+            bytes(&c["pop_message"])
+        );
         pop::verify(&env, &account, alg, &hash, &sig(&c["pop_signature"]));
         assert_eq!(
             key.raw_sign(&bytes(&c["pop_message"]), POP_CONTEXT),
@@ -77,13 +81,22 @@ fn signatures_encoded_by_the_sdk_decode_in_the_contract() {
     let (env, v) = (Env::default(), vectors());
     let b = |n: u8, len: usize| Bytes::from_slice(&env, &vec![n; len]);
     let s64 = |n: u8| BytesN::from_array(&env, &[n; 64]);
-    let pq = || PqSig { pk: b(1, 5), sig: b(2, 6) };
+    let pq = || PqSig {
+        pk: b(1, 5),
+        sig: b(2, 6),
+    };
     let expected = [
         ("Classical", QuantaSig::Classical(s64(3))),
         ("Pq", QuantaSig::Pq(pq())),
         ("Hybrid", QuantaSig::Hybrid(s64(3), pq())),
-        ("SessionEd25519", QuantaSig::Session(7, SessionSig::Ed25519(s64(4)))),
-        ("SessionMlDsa", QuantaSig::Session(8, SessionSig::MlDsa(pq()))),
+        (
+            "SessionEd25519",
+            QuantaSig::Session(7, SessionSig::Ed25519(s64(4))),
+        ),
+        (
+            "SessionMlDsa",
+            QuantaSig::Session(8, SessionSig::MlDsa(pq())),
+        ),
         (
             "BreakGlass",
             QuantaSig::BreakGlass(WotsSig {

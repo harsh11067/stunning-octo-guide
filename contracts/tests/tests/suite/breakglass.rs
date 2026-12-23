@@ -53,6 +53,23 @@ fn a_sheet_can_never_be_installed_twice() {
 }
 
 #[test]
+fn the_owner_can_replace_a_sheet() {
+    let w = World::armed();
+    let next = Wots::new(6);
+    let set =
+        |by: By, s: &Wots| w.admin(by, "set_breakglass", (s.root_n(&w.env),).into_val(&w.env));
+    assert!(set(w.c(), &next).is_err());
+    set(w.cp(), &next).unwrap();
+    // The lost sheet is worthless, also when somebody tries to bring it back.
+    assert!(rotate(&w, &w.sheet, &Pq::new(3), &Wots::new(7)).is_err());
+    assert_eq!(
+        set(w.cp(), &w.sheet).unwrap_err(),
+        code(QuantaError::BreakGlassReused)
+    );
+    rotate(&w, &next, &Pq::new(3), &Wots::new(7)).unwrap();
+}
+
+#[test]
 fn rotate_cancels_a_hostile_recovery() {
     let w = World::armed();
     w.recover(&[0, 1], &Pq::new(9), None).unwrap();

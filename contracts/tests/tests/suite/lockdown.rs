@@ -48,6 +48,7 @@ fn sunset_only_moves_earlier() {
     let set = |l: u32| w.admin(w.cp(), "set_sunset", (l,).into_val(&w.env));
     fails!(set(SUNSET + 1), SunsetNotMonotone);
     set(SUNSET - 1).unwrap();
+    set(SUNSET - 1).unwrap(); // repeating it is harmless
     fails!(set(SUNSET), SunsetNotMonotone);
     set(w.now()).unwrap();
     assert_eq!(w.client().config().lockdown, Lockdown::Sunset);
@@ -175,4 +176,15 @@ fn unreadable_canary_fails_closed_without_bricking() {
     let good = (vec![&w.env, w.canary.clone()],).into_val(&w.env);
     w.admin(w.cp(), "set_canaries", good).unwrap();
     w.spend(w.c(), 1).unwrap();
+}
+
+#[test]
+fn the_first_permanent_reason_is_kept() {
+    let w = World::armed();
+    w.trip_canary();
+    assert!(w.client().sync_canaries());
+    let first = w.client().config();
+    w.advance(SUNSET);
+    assert!(w.client().sync_canaries());
+    assert_eq!(w.client().config(), first);
 }

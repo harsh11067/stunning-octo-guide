@@ -263,3 +263,39 @@ fn auth_extends_the_ttl() {
         .as_contract(&w.acct, || w.env.storage().instance().get_ttl());
     assert!(ttl >= 30 * 17_280, "{ttl}");
 }
+
+#[test]
+fn every_maximum_is_allowed_and_one_more_is_not() {
+    use quanta_account::{MAX_CANARIES, MAX_GUARDIANS, MAX_LIMITS, MIN_RECOVERY_DELAY};
+    use soroban_sdk::testutils::Address as _;
+    let full = |extra: u32| {
+        let w = World::new();
+        let mut p = w.arm_params();
+        p.guardians.delay_ledgers = MIN_RECOVERY_DELAY;
+        p.canaries = vec![&w.env];
+        (0..MAX_CANARIES).for_each(|_| {
+            p.canaries
+                .push_back(register_canary(&w.env, &w.canary_key, &w.token))
+        });
+        p.allowances = vec![&w.env];
+        p.guardians.members = vec![&w.env];
+        (0..MAX_LIMITS).for_each(|_| {
+            let mut l = w.limit(1);
+            l.token = Address::generate(&w.env);
+            p.allowances.push_back(l);
+        });
+        (0..MAX_GUARDIANS).for_each(|_| p.guardians.members.push_back(Address::generate(&w.env)));
+        match extra {
+            1 => p.canaries.push_back(w.canary.clone()),
+            2 => p.allowances.push_back(w.limit(1)),
+            3 => p.guardians.members.push_back(Address::generate(&w.env)),
+            4 => p.guardians.delay_ledgers -= 1,
+            _ => {}
+        }
+        w.arm(&p)
+    };
+    full(0).unwrap();
+    for extra in 1..=4 {
+        fails!(full(extra), InvalidConfig);
+    }
+}
