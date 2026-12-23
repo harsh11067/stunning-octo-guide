@@ -1,0 +1,430 @@
+import {
+  Account,
+  Address,
+  BASE_FEE,
+  Contract,
+  Keypair,
+  Operation,
+  type Transaction,
+  TransactionBuilder,
+  authorizeEntry,
+  contract,
+  rpc,
+  xdr,
+} from "@stellar/stellar-sdk";
+import { ACCOUNT_ERRORS, CANARY_ERRORS, type QuantaError, parseError } from "./errors.ts";
+import type { PqKey, PqKeyRef, PqSignature, Signer } from "./keys.ts";
+import { ACCOUNT_SPEC, CANARY_SPEC, FACTORY_SPEC } from "./specs.generated.ts";
+
+export const specs = {
+  account: new contract.Spec(ACCOUNT_SPEC),
+  canary: new contract.Spec(CANARY_SPEC),
+  factory: new contract.Spec(FACTORY_SPEC),
+};
+
+export interface SpendLimit {
+  token: string;
+  per_period: bigint;
+  period_ledgers: number;
+}
+export interface Guardians {
+  members: string[];
+  threshold: number;
+  delay_ledgers: number;
+}
+export interface ArmParams {
+  pq: PqKeyRef;
+  breakglass_root?: Uint8Array;
+  canaries: string[];
+  classical_sunset?: number;
+  allowances: SpendLimit[];
+  guardians: Guardians;
+  min_hybrid_ledgers: number;
+}
+export type Genesis = { tag: "Classical" } | { tag: "Armed"; values: [ArmParams] };
+export interface InitConfig {
+  classical: Uint8Array;
+  genesis: Genesis;
+}
+export interface SessionParams {
+  key: { tag: "Ed25519"; values: [Uint8Array] } | { tag: "MlDsa"; values: [PqKeyRef] };
+  limits: SpendLimit[];
+  expires_at: number;
+}
+
+/** A contract call together with the authorizations it carries. */
+export interface AuthorizedCall {
+  func: xdr.HostFunction;
+  auth: xdr.SorobanAuthorizationEntry[];
+  /** Resources seen while recording. They don't include `__check_auth`. */
+  recorded?: xdr.SorobanTransactionData;
+}
+
+/** Pays the fee and puts a call on chain. */
+export interface Submitter {
+  /** Account used as the transaction source while simulating. */
+  readonly address: string;
+  submit(call: AuthorizedCall): Promise<TxResult>;
+}
+
+export interface TxResult {
+  hash: string;
+  value?: xdr.ScVal;
+  /** What the transaction was charged, in stroops. */
+  fee: bigint;
+  cpu: number;
+  bytes: number;
+}
+
+export interface CallOptions {
+  /** Signers for each account that must authorize. */
+  signers?: Record<string, Signer | Keypair>;
+  /** Ledgers until the authorization expires. Default: 60, about 5 minutes. */
+  validFor?: number;
+}
+
+const signatureType = specs.account.getFunc("__check_auth").inputs[1]!.type;
+
+const ok = (
+  sim: rpc.Api.SimulateTransactionResponse,
+  names: Map<number, string>,
+): rpc.Api.SimulateTransactionSuccessResponse => {
+  if (rpc.Api.isSimulationError(sim)) throw parseError(sim.error, sim.events, names);
+  return sim as rpc.Api.SimulateTransactionSuccessResponse;
+};
+
+export class QuantaSwitch {
+  readonly server: rpc.Server;
+  readonly passphrase: string;
+  readonly submitter: Submitter;
+
+  constructor(o: { server: rpc.Server; passphrase: string; submitter: Submitter }) {
+    this.server = o.server;
+    this.passphrase = o.passphrase;
+    this.submitter = o.submitter;
+  }
+
+  /** A client whose transactions are paid by a local Ed25519 fee account. */
+  static withFeeAccount(rpcUrl: string, passphrase: string, payer: Keypair): QuantaSwitch {
+    const server = new rpc.Server(rpcUrl);
+    const submitter = new FeeAccount(server, passphrase, payer);
+    return new QuantaSwitch({ server, passphrase, submitter });
+  }
+
+  account(id: string): QuantaAccount {
+    return new QuantaAccount(this, id);
+  }
+  canary(id: string): QuantumCanary {
+    return new QuantumCanary(this, id);
+  }
+  factory(id: string): QuantaFactory {
+    return new QuantaFactory(this, id);
+  }
+
+  /** Simulates without sending, and returns the raw result. */
+  async read(id: string, fn: string, args: xdr.ScVal[], names = ACCOUNT_ERRORS): Promise<xdr.ScVal> {
+    const func = invocation(id, fn, args);
+    const sim = ok(await this.server.simulateTransaction(this.#tx({ func, auth: [] })), names);
+    return sim.result!.retval;
+  }
+
+  /**
+   * Finds out which authorizations a call needs and signs them. Simulation in
+   * record mode doesn't run `__check_auth`, so whoever submits the result has
+   * to simulate again with the signed entries.
+   */
+  async authorize(
+    id: string,
+    fn: string,
+    args: xdr.ScVal[],
+    { signers = {}, validFor = 60 }: CallOptions = {},
+    names = ACCOUNT_ERRORS,
+  ): Promise<AuthorizedCall> {
+    const func = invocation(id, fn, args);
+    const sim = ok(await this.server.simulateTransaction(this.#tx({ func, auth: [] })), names);
+    const until = sim.latestLedger + validFor;
+    const auth = await Promise.all(
+      (sim.result?.auth ?? []).map((entry) => {
+        const who = authorizer(entry);
+        if (who === undefined) return entry; // covered by the transaction source
+        const signer = signers[who];
+        if (!signer) throw new Error(`${who} must authorize ${fn}, but has no signer`);
+        if (signer instanceof Keypair)
+          return authorizeEntry(entry, signer, until, this.passphrase);
+        return authorizeEntry(
+          entry,
+          async (_, payload) => ({
+            signatureScVal: specs.account.nativeToScVal(await signer(payload), signatureType),
+          }),
+          until,
+          this.passphrase,
+        );
+      }),
+    );
+    return { func, auth, recorded: sim.transactionData.build() };
+  }
+
+  async invoke(
+    id: string,
+    fn: string,
+    args: xdr.ScVal[],
+    options?: CallOptions,
+    names = ACCOUNT_ERRORS,
+  ): Promise<TxResult> {
+    return this.submitter.submit(await this.authorize(id, fn, args, options, names));
+  }
+
+  async transfer(
+    token: string,
+    from: string,
+    to: string,
+    amount: bigint,
+    signer: Signer | Keypair,
+  ): Promise<TxResult> {
+    return this.invoke(token, "transfer", transferArgs(from, to, amount), {
+      signers: { [from]: signer },
+    });
+  }
+
+  #tx(call: AuthorizedCall): Transaction {
+    // Simulation ignores the sequence number.
+    return buildTx(new Account(this.submitter.address, "0"), this.passphrase, call);
+  }
+}
+
+/**
+ * The address an entry speaks for, or `undefined` for the transaction source.
+ * Protocol 30 nodes issue V2 credentials, whose payload also binds the address.
+ */
+export function authorizer(entry: xdr.SorobanAuthorizationEntry): string | undefined {
+  const c = entry.credentials;
+  switch (c.type) {
+    case "sorobanCredentialsSourceAccount":
+      return undefined;
+    case "sorobanCredentialsAddress":
+      return Address.fromScAddress(c.address.address).toString();
+    case "sorobanCredentialsAddressV2":
+      return Address.fromScAddress(c.addressV2.address).toString();
+    default:
+      throw new Error(`unsupported credentials: ${c.type}`);
+  }
+}
+
+export const transferArgs = (from: string, to: string, amount: bigint): xdr.ScVal[] => [
+  Address.fromString(from).toScVal(),
+  Address.fromString(to).toScVal(),
+  xdr.ScVal.scvI128(
+    new xdr.Int128Parts({ hi: amount >> 64n, lo: amount & 0xffffffffffffffffn }),
+  ),
+];
+
+export function invocation(id: string, fn: string, args: xdr.ScVal[]): xdr.HostFunction {
+  return (new Contract(id).call(fn, ...args).body as { invokeHostFunctionOp: xdr.InvokeHostFunctionOp })
+    .invokeHostFunctionOp.hostFunction;
+}
+
+export function buildTx(
+  source: Account,
+  passphrase: string,
+  { func, auth }: AuthorizedCall,
+): Transaction {
+  return new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: passphrase })
+    .addOperation(Operation.invokeHostFunction({ func, auth }))
+    .setTimeout(120)
+    .build();
+}
+
+/** Submits with a local Ed25519 key that only ever pays fees. */
+export class FeeAccount implements Submitter {
+  readonly server: rpc.Server;
+  readonly passphrase: string;
+  readonly #key: Keypair;
+  #queue: Promise<unknown> = Promise.resolve();
+
+  constructor(server: rpc.Server, passphrase: string, key: Keypair) {
+    this.server = server;
+    this.passphrase = passphrase;
+    this.#key = key;
+  }
+
+  get address(): string {
+    return this.#key.publicKey();
+  }
+
+  /** One at a time: transactions of one account are ordered by sequence number. */
+  submit(call: AuthorizedCall): Promise<TxResult> {
+    const run = this.#queue.then(() => this.#submit(call));
+    this.#queue = run.catch(() => {});
+    return run;
+  }
+
+  async #submit(call: AuthorizedCall): Promise<TxResult> {
+    const raw = buildTx(await this.server.getAccount(this.address), this.passphrase, call);
+    // Runs `__check_auth` for real, so its cost is part of the budget and a bad
+    // authorization fails here instead of on chain.
+    const mode = call.auth.length > 0 ? "enforce" : undefined;
+    const sim = ok(await this.server.simulateTransaction(raw, undefined, mode), ACCOUNT_ERRORS);
+    return this.send(rpc.assembleTransaction(raw, sim).build());
+  }
+
+  async send(tx: Transaction): Promise<TxResult> {
+    tx.sign(this.#key);
+    const res = await sendAndWait(this.server, tx);
+    if (res.status !== "SUCCESS") throw txFailure(res, tx);
+    return {
+      hash: hex(tx.hash()),
+      value: res.returnValue,
+      ...resources(tx, res),
+    };
+  }
+}
+
+const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+
+export function resources(tx: Transaction, res: rpc.Api.GetTransactionResponse) {
+  const envelope = tx.toEnvelope();
+  const ext = envelope.type === "envelopeTypeTx" ? envelope.v1.tx.ext : undefined;
+  return {
+    fee: "resultXdr" in res ? BigInt(res.resultXdr.feeCharged) : 0n,
+    cpu: Number(ext && "sorobanData" in ext ? ext.sorobanData.resources.instructions : 0),
+    bytes: envelope.toXdr().length,
+  };
+}
+
+export async function sendAndWait(
+  server: rpc.Server,
+  tx: Transaction,
+): Promise<rpc.Api.GetSuccessfulTransactionResponse | rpc.Api.GetFailedTransactionResponse> {
+  for (let attempt = 0; ; attempt++) {
+    const sent = await server.sendTransaction(tx);
+    if (sent.status === "ERROR")
+      throw parseError(`transaction rejected: ${JSON.stringify(sent.errorResult ?? sent.status)}`, []);
+    if (sent.status !== "TRY_AGAIN_LATER") break;
+    if (attempt === 5) throw new Error("the network is busy, try again later");
+    await new Promise((r) => setTimeout(r, 2_000));
+  }
+  const res = await server.pollTransaction(hex(tx.hash()), { attempts: 60, sleepStrategy: () => 1_000 });
+  if (res.status === "NOT_FOUND") throw new Error(`transaction ${hex(tx.hash())} did not land`);
+  return res;
+}
+
+/** The typed reason why a landed transaction failed. */
+export function txFailure(
+  res: rpc.Api.GetFailedTransactionResponse,
+  tx: Transaction,
+  names = ACCOUNT_ERRORS,
+): QuantaError {
+  return parseError(`transaction ${hex(tx.hash())} failed`, res.diagnosticEventsXdr ?? [], names);
+}
+
+export class QuantaAccount {
+  readonly qs: QuantaSwitch;
+  readonly id: string;
+  constructor(qs: QuantaSwitch, id: string) {
+    this.qs = qs;
+    this.id = id;
+  }
+
+  /** Any account function, by its contract name and argument names. */
+  call(fn: string, args: object, signer: Signer): Promise<TxResult> {
+    return this.qs.invoke(this.id, fn, specs.account.funcArgsToScVals(fn, args), {
+      signers: { [this.id]: signer },
+    });
+  }
+
+  async view<T>(fn: string, args: object = {}): Promise<T> {
+    const v = await this.qs.read(this.id, fn, specs.account.funcArgsToScVals(fn, args));
+    return specs.account.funcResToNative(fn, v) as T;
+  }
+
+  prove(key: PqKey): PqSignature {
+    return key.proveFor(this.id, this.qs.passphrase);
+  }
+
+  arm(params: ArmParams, key: PqKey, signer: Signer): Promise<TxResult> {
+    return this.call("arm", { params, pop: this.prove(key) }, signer);
+  }
+  rotatePq(key: PqKey, signer: Signer): Promise<TxResult> {
+    return this.call("rotate_pq", { new: key.ref, pop: this.prove(key) }, signer);
+  }
+  breakglassRotate(key: PqKey, newRoot: Uint8Array, signer: Signer): Promise<TxResult> {
+    const args = { new_pq: key.ref, new_root: newRoot, pop: this.prove(key) };
+    return this.call("breakglass_rotate", args, signer);
+  }
+  async addSession(params: SessionParams, signer: Signer): Promise<TxResult & { id: number }> {
+    const r = await this.call("add_session", { params }, signer);
+    return { ...r, id: (r.value as xdr.ScVal & { u32: number }).u32 };
+  }
+  /** `guardians` maps each approving guardian's address to its signer. */
+  recoveryInitiate(
+    key: PqKey,
+    guardians: Record<string, Signer | Keypair>,
+    newBreakglassRoot?: Uint8Array,
+  ): Promise<TxResult> {
+    const args = specs.account.funcArgsToScVals("recovery_initiate", {
+      new_pq: key.ref,
+      new_breakglass_root: newBreakglassRoot,
+      pop: this.prove(key),
+      approvers: Object.keys(guardians),
+    });
+    return this.qs.invoke(this.id, "recovery_initiate", args, { signers: guardians });
+  }
+  /** Permissionless once the delay has passed. */
+  recoveryExecute(): Promise<TxResult> {
+    return this.qs.invoke(this.id, "recovery_execute", []);
+  }
+  /** Permissionless. */
+  syncCanaries(): Promise<TxResult> {
+    return this.qs.invoke(this.id, "sync_canaries", []);
+  }
+}
+
+export class QuantumCanary {
+  readonly qs: QuantaSwitch;
+  readonly id: string;
+  constructor(qs: QuantaSwitch, id: string) {
+    this.qs = qs;
+    this.id = id;
+  }
+  async view<T>(fn: string, args: object = {}): Promise<T> {
+    const v = await this.qs.read(this.id, fn, specs.canary.funcArgsToScVals(fn, args), CANARY_ERRORS);
+    return specs.canary.funcResToNative(fn, v) as T;
+  }
+  async messageFor(claimant: string): Promise<Uint8Array> {
+    return new Uint8Array(await this.view<Uint8Array>("message_for", { claimant }));
+  }
+  trip(claimant: string, sig: Uint8Array): Promise<TxResult> {
+    const args = specs.canary.funcArgsToScVals("trip", { claimant, sig });
+    return this.qs.invoke(this.id, "trip", args, undefined, CANARY_ERRORS);
+  }
+  fund(from: string, amount: bigint, signer: Signer | Keypair): Promise<TxResult> {
+    const args = specs.canary.funcArgsToScVals("fund", { from, amount });
+    return this.qs.invoke(this.id, "fund", args, { signers: { [from]: signer } }, CANARY_ERRORS);
+  }
+}
+
+export class QuantaFactory {
+  readonly qs: QuantaSwitch;
+  readonly id: string;
+  constructor(qs: QuantaSwitch, id: string) {
+    this.qs = qs;
+    this.id = id;
+  }
+  /** The address `deploy` will use. It commits to all of `init`. */
+  async predict(salt: Uint8Array, init: InitConfig): Promise<string> {
+    const args = specs.factory.funcArgsToScVals("predict", { salt, init });
+    return specs.factory.funcResToNative("predict", await this.qs.read(this.id, "predict", args));
+  }
+  /** Deploys an account. Pass `pq` when `init.genesis` is Armed. */
+  async deploy(
+    salt: Uint8Array,
+    init: InitConfig,
+    pq?: PqKey,
+  ): Promise<TxResult & { account: QuantaAccount }> {
+    const id = await this.predict(salt, init);
+    const pop = pq?.proveFor(id, this.qs.passphrase);
+    const args = specs.factory.funcArgsToScVals("deploy", { salt, init, pop });
+    const r = await this.qs.invoke(this.id, "deploy", args);
+    return { ...r, account: this.qs.account(id) };
+  }
+}

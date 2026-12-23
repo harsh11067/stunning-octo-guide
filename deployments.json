@@ -1,0 +1,14 @@
+{
+  "network": "testnet",
+  "deployed_at": "2026-12-23T03:52:59.002Z",
+  "factory": "CBGLUBI6UJHE74OBEB3PPS46Z44X7AJUJSA2EJNVTZQCP2YVNKA3DJL6",
+  "canary_ed25519": "CCGU5SBDES6XP3AGTPAOSLBWLR6UUQSQJHFSKAEBXFJNFI7U3D524FDG",
+  "native_token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "canary_target_pk": "ea454404ad30b35e98118bb7ab02a12e6442255fd0dcf4714486921f10bcc854",
+  "canary_nums_message": "QuantaSwitch canary v1 — Stellar Full Orbit 2026 — nobody knows this key",
+  "wasm": {
+    "account": "a30097f9515042d0b39071bd491d88c7e84096b1ddab351d1bab9bdd1b97a087",
+    "canary": "cf803226972ac21eeb8531e4334f960bcd6b1030fe6bd8084056db7a6f10614e",
+    "factory": "11a4a5dc546af897bd19f67f6a513833ecc5d6921a036b8acf633d7eb4178f58"
+  }
+}
