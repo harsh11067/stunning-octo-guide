@@ -1,0 +1,100 @@
+//! `vectors/interop.json` is written by the TypeScript SDK. Every value in it
+//! has to agree with RustCrypto and be accepted by the Soroban host.
+
+use quanta_account::{
+    shared::{pop, wots, PqAlg, PqSig, WotsSig, AUTH_CONTEXT, POP_CONTEXT},
+    QuantaSig, SessionSig,
+};
+use quanta_tests::*;
+use serde_json::Value;
+use soroban_sdk::{
+    testutils::Ledger as _,
+    xdr::{Limits, ReadXdr, ScVal},
+    Address, Bytes, BytesN, Env, TryFromVal,
+};
+
+fn vectors() -> Value {
+    serde_json::from_str(include_str!("../../../../vectors/interop.json")).unwrap()
+}
+fn bytes(v: &Value) -> Vec<u8> {
+    hex::decode(v.as_str().unwrap()).unwrap()
+}
+fn arr<const N: usize>(v: &Value) -> [u8; N] {
+    bytes(v).try_into().unwrap()
+}
+
+#[test]
+fn ml_dsa_matches_noble_and_the_host() {
+    let (env, v) = (Env::default(), vectors());
+    env.ledger().with_mut(|l| l.network_id = arr(&v["network_id"]));
+    let account = Address::from_str(&env, v["account"].as_str().unwrap());
+    for c in v["mldsa"].as_array().unwrap() {
+        let alg = match c["alg"].as_u64().unwrap() {
+            44 => PqAlg::MlDsa44,
+            65 => PqAlg::MlDsa65,
+            _ => PqAlg::MlDsa87,
+        };
+        let key = Pq::from_seed(arr(&c["seed"]), alg);
+        assert_eq!(key.pk, bytes(&c["public_key"]));
+        let payload = bytes(&c["payload"]);
+        assert_eq!(key.raw_sign(&payload, AUTH_CONTEXT), bytes(&c["signature"]));
+        let sig = |s: &Value| PqSig {
+            pk: Bytes::from_slice(&env, &key.pk),
+            sig: Bytes::from_slice(&env, &bytes(s)),
+        };
+        let msg = Bytes::from_slice(&env, &payload);
+        alg.verify(&env, &sig(&c["signature"]), &msg, AUTH_CONTEXT);
+
+        let hash = key.key_ref(&env).pk_hash;
+        assert_eq!(to_vec(&pop::message(&env, &account, alg, &hash)), bytes(&c["pop_message"]));
+        pop::verify(&env, &account, alg, &hash, &sig(&c["pop_signature"]));
+        assert_eq!(
+            key.raw_sign(&bytes(&c["pop_message"]), POP_CONTEXT),
+            bytes(&c["pop_signature"])
+        );
+    }
+}
+
+#[test]
+fn wots_matches_the_sdk() {
+    let env = Env::default();
+    for c in vectors()["wots"].as_array().unwrap() {
+        let key = Wots::from_seed(&bytes(&c["seed"]));
+        assert_eq!(key.root().to_vec(), bytes(&c["root"]));
+        assert_eq!(key.raw_sign(&arr(&c["message"])), bytes(&c["chains"]));
+        let root = wots::recover_root(
+            &env,
+            &arr(&c["message"]),
+            &BytesN::from_array(&env, &arr(&c["root_id"])),
+            &Bytes::from_slice(&env, &bytes(&c["chains"])),
+        );
+        assert_eq!(root.unwrap().to_array(), arr(&c["root"]));
+    }
+}
+
+#[test]
+fn signatures_encoded_by_the_sdk_decode_in_the_contract() {
+    let (env, v) = (Env::default(), vectors());
+    let b = |n: u8, len: usize| Bytes::from_slice(&env, &vec![n; len]);
+    let s64 = |n: u8| BytesN::from_array(&env, &[n; 64]);
+    let pq = || PqSig { pk: b(1, 5), sig: b(2, 6) };
+    let expected = [
+        ("Classical", QuantaSig::Classical(s64(3))),
+        ("Pq", QuantaSig::Pq(pq())),
+        ("Hybrid", QuantaSig::Hybrid(s64(3), pq())),
+        ("SessionEd25519", QuantaSig::Session(7, SessionSig::Ed25519(s64(4)))),
+        ("SessionMlDsa", QuantaSig::Session(8, SessionSig::MlDsa(pq()))),
+        (
+            "BreakGlass",
+            QuantaSig::BreakGlass(WotsSig {
+                root_id: BytesN::from_array(&env, &[5; 16]),
+                chains: b(6, 2144),
+            }),
+        ),
+    ];
+    assert_eq!(expected.len(), v["scval"].as_object().unwrap().len());
+    for (name, want) in expected {
+        let raw = ScVal::from_xdr(bytes(&v["scval"][name]), Limits::none()).unwrap();
+        assert_eq!(QuantaSig::try_from_val(&env, &raw).unwrap(), want, "{name}");
+    }
+}

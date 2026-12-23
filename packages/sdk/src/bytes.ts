@@ -12,3 +12,7 @@ export function concat(...parts: Uint8Array[]): Uint8Array {
   }
   return out;
 }
+export function fromHex(hex: string): Uint8Array {
+  if (!/^([0-9a-f]{2})*$/i.test(hex)) throw new Error("not a hex string");
+  return Uint8Array.from(hex.match(/../g) ?? [], (b) => Number.parseInt(b, 16));
+}

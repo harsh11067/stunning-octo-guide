@@ -1,0 +1,38 @@
+import { readFileSync } from "node:fs";
+import { QuantaSwitch } from "@quantaswitch/sdk";
+import { Keypair, Networks } from "@stellar/stellar-sdk";
+import { RpcChain } from "./chain.ts";
+import { type AlertSink, Watchtower } from "./index.ts";
+import { consoleSink, telegram, webhook } from "./sinks.ts";
+import { SqliteStore } from "./store.ts";
+
+const env = process.env;
+const deployments = JSON.parse(readFileSync(new URL("../../../deployments.json", import.meta.url), "utf8"));
+const payer = env.WATCHTOWER_SECRET ? Keypair.fromSecret(env.WATCHTOWER_SECRET) : Keypair.random();
+const qs = QuantaSwitch.withFeeAccount(env.RPC_URL ?? "https://soroban-testnet.stellar.org", Networks.TESTNET, payer);
+if (!env.WATCHTOWER_SECRET) {
+  await qs.server.fundAddress(payer.publicKey());
+  console.log("WATCHTOWER_SECRET is not set: using a throwaway Friendbot account");
+}
+
+const sinks: AlertSink[] = [consoleSink];
+if (env.ALERT_WEBHOOK) sinks.push(webhook(env.ALERT_WEBHOOK));
+if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) sinks.push(telegram(env.TELEGRAM_BOT_TOKEN, env.TELEGRAM_CHAT_ID));
+
+const store = new SqliteStore(env.WATCHTOWER_DB ?? "watchtower.sqlite");
+for (const id of env.WATCH_ACCOUNTS?.split(",") ?? []) store.addAccount(id.trim());
+const tower = new Watchtower(new RpcChain(qs, payer, deployments.factory), store, sinks, {
+  trustedCanaries: [deployments.canary_ed25519],
+});
+
+const once = process.argv.includes("--once");
+do {
+  try {
+    await tower.tick();
+    console.log(`${new Date().toISOString()} ledger ${store.lastLedger()}, watching ${store.accounts().length} accounts`);
+  } catch (e) {
+    console.error("tick failed, retrying:", e);
+    if (once) process.exitCode = 1;
+  }
+  if (!once) await new Promise((r) => setTimeout(r, Number(env.INTERVAL_MS ?? 10_000)));
+} while (!once);

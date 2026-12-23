@@ -2,6 +2,7 @@
 mod arming;
 mod breakglass;
 mod canary;
+mod interop;
 mod invariants;
 mod limits;
 mod lockdown;

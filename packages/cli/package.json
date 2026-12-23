@@ -1,0 +1,16 @@
+{
+  "name": "@quantaswitch/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./src/main.ts"
+  },
+  "dependencies": {
+    "@quantaswitch/sdk": "0.1.0",
+    "@stellar/stellar-sdk": "17.5.0",
+    "@quantaswitch/radar": "0.1.0",
+    "@scure/bip39": "2.5.0"
+  }
+}

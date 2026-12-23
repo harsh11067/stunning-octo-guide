@@ -1,0 +1,72 @@
+import { type QuantaSwitch, readAccounts, sendAndWait, toHex } from "@quantaswitch/sdk";
+import { Contract, type Keypair, Operation, SorobanDataBuilder, TransactionBuilder, type rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
+import type { Chain, ChainEvent } from "./types.ts";
+
+const symbol = (s: string) => xdr.ScVal.scvSymbol(s).toXdr("base64");
+const EXTEND_TO = 100 * 17_280;
+
+export class RpcChain implements Chain {
+  readonly #qs: QuantaSwitch;
+  readonly #payer: Keypair;
+  readonly #factory: string;
+  constructor(qs: QuantaSwitch, payer: Keypair, factory: string) {
+    this.#qs = qs;
+    this.#payer = payer;
+    this.#factory = factory;
+  }
+
+  health() {
+    return this.#qs.server.getHealth();
+  }
+
+  async events(from: number | string, limit: number) {
+    const filters: rpc.Api.EventFilter[] = [
+      { type: "contract", contractIds: [this.#factory], topics: [[symbol("factory"), symbol("account_created")]] },
+      { type: "contract", topics: [[symbol("qs"), "*"]] },
+    ];
+    const r = await this.#qs.server.getEvents(
+      typeof from === "number" ? { filters, startLedger: from, limit } : { filters, cursor: from, limit },
+    );
+    const events = r.events.map((e): ChainEvent => {
+      const [ns, kind] = e.topic.map((t) => String(scValToNative(t)));
+      const base = { tx: e.txHash, ledger: e.ledger };
+      if (ns === "factory") return { kind: "account_created", account: (scValToNative(e.value) as string[])[0]!, ...base };
+      return { kind: kind!, account: String(e.contractId ?? ""), data: e.value.toXdr("base64"), ...base };
+    });
+    // A cursor starts with a 64-bit id whose upper half is the ledger.
+    return { events, cursor: r.cursor, scannedTo: Number(BigInt(r.cursor.split("-")[0]!) >> 32n) };
+  }
+
+  accounts(ids: string[]) {
+    return readAccounts(this.#qs.server, ids);
+  }
+
+  async tripped(canaries: string[]): Promise<Set<string>> {
+    const states = await Promise.all(
+      // A canary that can't be read is not evidence of a break.
+      canaries.map((c) => this.#qs.canary(c).view<boolean>("is_tripped").catch(() => false)),
+    );
+    return new Set(canaries.filter((_, i) => states[i]));
+  }
+
+  async sync(account: string): Promise<string> {
+    return (await this.#qs.account(account).syncCanaries()).hash;
+  }
+
+  async extendTtl(account: string): Promise<string> {
+    const { server, passphrase } = this.#qs;
+    const source = await server.getAccount(this.#payer.publicKey());
+    const data = new SorobanDataBuilder().setReadOnly([new Contract(account).getFootprint()]).build();
+    const raw = new TransactionBuilder(source, { fee: "100", networkPassphrase: passphrase })
+      .setSorobanData(data)
+      .addOperation(Operation.extendFootprintTtl({ extendTo: EXTEND_TO }))
+      .setTimeout(120)
+      .build();
+    const tx = await server.prepareTransaction(raw);
+    tx.sign(this.#payer);
+    const res = await sendAndWait(server, tx);
+    const hash = toHex(tx.hash());
+    if (res.status !== "SUCCESS") throw new Error(`TTL extension ${hash} failed`);
+    return hash;
+  }
+}

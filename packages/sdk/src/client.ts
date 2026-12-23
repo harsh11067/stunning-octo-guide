@@ -12,7 +12,7 @@ import {
   rpc,
   xdr,
 } from "@stellar/stellar-sdk";
-import { ACCOUNT_ERRORS, CANARY_ERRORS, type QuantaError, parseError } from "./errors.ts";
+import { ACCOUNT_ERRORS, CANARY_ERRORS, QuantaError, parseError } from "./errors.ts";
 import type { PqKey, PqKeyRef, PqSignature, Signer } from "./keys.ts";
 import { ACCOUNT_SPEC, CANARY_SPEC, FACTORY_SPEC } from "./specs.generated.ts";
 
@@ -92,6 +92,9 @@ const ok = (
   if (rpc.Api.isSimulationError(sim)) throw parseError(sim.error, sim.events, names);
   return sim as rpc.Api.SimulateTransactionSuccessResponse;
 };
+
+/** `Result` returns arrive wrapped. An error would have failed the simulation. */
+const unwrap = (v: unknown): unknown => (v instanceof contract.Ok ? v.unwrap() : v);
 
 export class QuantaSwitch {
   readonly server: rpc.Server;
@@ -234,14 +237,27 @@ export function buildTx(
     .build();
 }
 
+export interface FeeAccountOptions {
+  /**
+   * Set this when calls come from someone else. Simulating a call without auth
+   * entries normally *adds* whatever the source account could authorize, so a
+   * stranger could spend the fee account's own balance. Strict mode never does.
+   */
+  strict?: boolean;
+  /** Refuse transactions whose maximum fee is above this many stroops. */
+  maxFee?: bigint;
+}
+
 /** Submits with a local Ed25519 key that only ever pays fees. */
 export class FeeAccount implements Submitter {
   readonly server: rpc.Server;
   readonly passphrase: string;
   readonly #key: Keypair;
+  readonly #options: FeeAccountOptions;
   #queue: Promise<unknown> = Promise.resolve();
 
-  constructor(server: rpc.Server, passphrase: string, key: Keypair) {
+  constructor(server: rpc.Server, passphrase: string, key: Keypair, options: FeeAccountOptions = {}) {
+    this.#options = options;
     this.server = server;
     this.passphrase = passphrase;
     this.#key = key;
@@ -262,9 +278,13 @@ export class FeeAccount implements Submitter {
     const raw = buildTx(await this.server.getAccount(this.address), this.passphrase, call);
     // Runs `__check_auth` for real, so its cost is part of the budget and a bad
     // authorization fails here instead of on chain.
-    const mode = call.auth.length > 0 ? "enforce" : undefined;
+    const mode = call.auth.length > 0 || this.#options.strict ? "enforce" : undefined;
     const sim = ok(await this.server.simulateTransaction(raw, undefined, mode), ACCOUNT_ERRORS);
-    return this.send(rpc.assembleTransaction(raw, sim).build());
+    const tx = rpc.assembleTransaction(raw, sim).build();
+    const { maxFee } = this.#options;
+    if (maxFee !== undefined && BigInt(tx.fee) > maxFee)
+      throw new QuantaError("FeeTooHigh", `the fee of ${tx.fee} stroops is above the limit of ${maxFee}`);
+    return this.send(tx);
   }
 
   async send(tx: Transaction): Promise<TxResult> {
@@ -334,7 +354,7 @@ export class QuantaAccount {
 
   async view<T>(fn: string, args: object = {}): Promise<T> {
     const v = await this.qs.read(this.id, fn, specs.account.funcArgsToScVals(fn, args));
-    return specs.account.funcResToNative(fn, v) as T;
+    return unwrap(specs.account.funcResToNative(fn, v)) as T;
   }
 
   prove(key: PqKey): PqSignature {
@@ -388,7 +408,7 @@ export class QuantumCanary {
   }
   async view<T>(fn: string, args: object = {}): Promise<T> {
     const v = await this.qs.read(this.id, fn, specs.canary.funcArgsToScVals(fn, args), CANARY_ERRORS);
-    return specs.canary.funcResToNative(fn, v) as T;
+    return unwrap(specs.canary.funcResToNative(fn, v)) as T;
   }
   async messageFor(claimant: string): Promise<Uint8Array> {
     return new Uint8Array(await this.view<Uint8Array>("message_for", { claimant }));

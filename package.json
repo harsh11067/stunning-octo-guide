@@ -7,7 +7,7 @@
     "packages/*"
   ],
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.13"
   },
   "dependencies": {
     "@noble/curves": "2.5.2",
@@ -32,6 +32,10 @@
     "typecheck": "tsc --noEmit",
     "verify:nums": "tsx scripts/derive-nums.ts",
     "deploy:testnet": "tsx scripts/deploy.ts",
-    "demo": "tsx scripts/demo.ts"
+    "demo": "tsx scripts/demo.ts",
+    "sponsor": "tsx packages/sponsor/src/main.ts",
+    "watchtower": "tsx packages/watchtower/src/main.ts",
+    "radar": "tsx packages/radar/src/main.ts",
+    "quanta": "tsx packages/cli/src/main.ts"
   }
 }
