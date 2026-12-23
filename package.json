@@ -36,6 +36,8 @@
     "sponsor": "tsx packages/sponsor/src/main.ts",
     "watchtower": "tsx packages/watchtower/src/main.ts",
     "radar": "tsx packages/radar/src/main.ts",
-    "quanta": "tsx packages/cli/src/main.ts"
+    "quanta": "tsx packages/cli/src/main.ts",
+    "verify": "tsx scripts/verify.ts",
+    "docs:render": "tsx scripts/render-docs.ts"
   }
 }

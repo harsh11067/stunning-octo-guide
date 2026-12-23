@@ -2,6 +2,8 @@
 
 Security code earns trust through adversarial tests, not happy paths. This file defines every test layer, the exact cases, the invariants, and how results become evidence for judges.
 
+> This is the test **plan**. What exists today, with results, is in [`docs/TESTING.md`](./docs/TESTING.md).
+
 ## Test pyramid
 
 | Layer | Tool | Runs in | Target |

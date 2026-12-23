@@ -1,0 +1,48 @@
+# Design decisions
+
+Where the implementation differs from the first design, and why. Most of these close a hole that was found while building or testing.
+
+## Security
+
+**1. The account address commits to its whole configuration.**
+First design: `address = f(factory, salt)`. Anyone who saw a deployment in flight, or knew the salt, could deploy *first* at the same address with their own guardians, and users fund addresses before they exist. Now the salt is `sha256(salt ‖ xdr(init))`: change anything and the address changes.
+
+**2. Panic and veto need full admin rights.**
+First design: a PQ signature alone could call `panic_lockdown` and `recovery_veto`. Lockdown drops the Ed25519 requirement, so a thief holding only the PQ key could panic, become sole admin, and veto the guardians' rescue. Before lockdown both now need Ed25519 **and** ML-DSA.
+
+**3. Lockdown is computed live, not only latched.**
+First design: `__check_auth` latches the lockdown when it sees a tripped canary. It can't: rejecting the call rolls the write back. So each Ed25519 signature is checked against the live canaries and the sunset, and `sync_canaries` (open to anyone) makes the result permanent. Nothing depends on the watchtower being awake.
+
+**4. A canary that can't be read counts as tripped, for Ed25519 only.**
+Failing open would let an attacker win by breaking the lookup. ML-DSA signatures never read a canary, so a faulty one can't lock an owner out.
+
+**5. Ed25519 guardians are refused after Q-Day.**
+A `G...` guardian can be forged by the very attacker that lockdown is about. Once the reason is a tripped canary or the sunset, they no longer count, neither to start a recovery nor when it executes.
+
+**6. Every new PQ key needs a proof of possession,** not only the first: arming, rotation, recovery and break-glass. A typo in any of them would lock the account for good. The proof is bound to network, account and algorithm, under its own ML-DSA context.
+
+**7. Allowances are per token.** A single number can't add XLM to USDC. `approve` isn't a "spend" either: an approval outlives the lockdown that should have stopped it, so it needs the PQ key.
+
+**8. Break-glass can do exactly one thing.** The hash-based signature only authorizes `breakglass_rotate`, which installs a new key and a new sheet and cancels any pending recovery. That is also how it vetoes: a separate "veto" use would have revealed parts of a one-time key and left the sheet active. Every root ever committed is refused from then on.
+
+**9. Recovery always ends in PostQuantum** and deletes the Ed25519 key and all sessions. Whoever triggered the recovery may hold them.
+
+**10. A canary payout can't block the alarm.** If the bounty transfer fails, the canary still trips and anyone can retry the payout with `claim()`.
+
+**11. The sponsor simulates in strict mode.** Soroban's default simulation *adds* any authorization the transaction source could give. For a relayer that is fatal: a stranger submits "transfer the sponsor's XLM to me" without a signature, and the relayer signs it. Strict mode, a ban on source-account credentials and a fee ceiling prevent this.
+
+**12. Only the canary we can vouch for announces a break.** Anyone can deploy a canary for a key they hold. The watchtower reports those as a possible simulation, not as "Ed25519 is broken".
+
+## Practical
+
+- **Sessions** are "classical" because of their key type, not because of a flag someone could set wrong. ML-DSA sessions survive lockdown; Ed25519 sessions don't.
+- **An account can be born Armed** in one transaction, so there is never a moment without a committed PQ key.
+- **WOTS, not Lamport:** verification costs about 3% of the CPU limit, with a 2,144-byte signature instead of about 16 KB.
+- **ML-DSA-65** (NIST category 3) is the default. 44 and 87 are supported.
+- **No upgrades and no admin** in any contract. A new version means a new factory.
+
+## Known limits
+
+- An Armed account can lose its remaining Ed25519 allowance until lockdown. `quantum_at_risk()` returns that number.
+- If guardians are off and the owner loses the ML-DSA key *and* the break-glass phrase, nobody can recover the account.
+- The contracts have not been audited.

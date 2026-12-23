@@ -185,14 +185,14 @@ Algorithm diversity. ML-DSA's security rests on lattice assumptions, and WOTS's 
 
 ## Part 9 — Session keys and "quantum-at-risk"
 
-A session key is an Ed25519 key with a scope (which contracts), a cap per period and an expiry, authorized by the account's Admin path (so, by the PQ key). If a CRQC forges it, the damage is bounded:
+A session key is an Ed25519 or ML-DSA key with a cap per token and period and an expiry, authorized by the account's Admin path (so, by the PQ key). If a CRQC forges it, the damage is bounded:
 
 ```
 quantum_at_risk = remaining classical allowance
                 + Σ over live classical sessions: cap_per_period × periods remaining before expiry
 ```
 
-Under lockdown, classical sessions are revoked automatically. This number is first-class in the UI: users see exactly what a quantum attacker could take today.
+Under lockdown, Ed25519 sessions stop working automatically; ML-DSA sessions continue. This number is first-class in the UI: users see exactly what a quantum attacker could take today.
 
 ---
 

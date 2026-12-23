@@ -9,8 +9,8 @@ BIN_DIR="$HOME/.local/bin"
 say() { printf '\033[36m==>\033[0m %s\n' "$*"; }
 
 command -v cc >/dev/null || { echo "A C compiler is required: sudo apt install build-essential"; exit 1; }
-command -v node >/dev/null || { echo "Node >= 22.12 is required: https://nodejs.org"; exit 1; }
-[ "$(node -p 'process.versions.node.split(".")[0]')" -ge 22 ] || { echo "Node >= 22.12 is required"; exit 1; }
+command -v node >/dev/null || { echo "Node >= 22.13 is required: https://nodejs.org"; exit 1; }
+node -e 'const [a, b] = process.versions.node.split("."); process.exit(a > 22 || (a == 22 && b >= 13) ? 0 : 1)'  || { echo "Node >= 22.13 is required"; exit 1; }
 
 if ! command -v rustup >/dev/null && [ ! -x "$HOME/.cargo/bin/rustup" ]; then
   say "Installing rustup"
