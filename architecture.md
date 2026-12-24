@@ -9,7 +9,7 @@ This is the system design: components, contract storage and APIs, the authorizat
 ```mermaid
 flowchart LR
   subgraph Client["Client (browser / CLI)"]
-    APP["Web app<br/>(Cherenkov UI)"]
+    APP["Web app"]
     CLI["quanta CLI"]
     SDK["@quantaswitch/sdk<br/>keys · auth entries · ScVal · re-simulate"]
     VAULT["Key vault<br/>passkey PRF → HKDF → ML-DSA seed<br/>WOTS break-glass sheet"]
@@ -54,7 +54,7 @@ flowchart LR
   RADAR --> RPC
   RADAR --> HUB
   APP --> RADAR
-  APP --> WATCH
+  APP -->|own fee account| RPC
 ```
 
 ### Repository layout
@@ -73,6 +73,7 @@ quantaswitch/
 │  ├─ sponsor/                     # fee-payer relayer (Node/Hono)
 │  ├─ watchtower/                  # event ingest + actions + alerts
 │  └─ radar/                       # scanner, planner, exposure index
+├─ app/                            # web app (React + Vite), e2e tests
 ├─ scripts/
 │  ├─ derive-nums.ts               # reproduces canary target keys
 │  ├─ deploy.ts                    # deploy all contracts, write deployments.json
@@ -436,7 +437,8 @@ Rules: re-simulate after signing (always). Record CPU instructions, memory bytes
 2. `npm run demo` runs the ceremony and every attack with fresh Friendbot keys, and writes `proof.json`.
 3. `npm run verify` checks both against the chain.
 4. `npm run sponsor`, `npm run watchtower` and `npm run radar` start the services. Each runs without secrets.
-5. The contracts can't be upgraded. A new version means a new factory, and accounts move through their own ceremony.
+5. `npm run app:build` writes the web app to `app/dist`. Any static host can serve it.
+6. The contracts can't be upgraded. A new version means a new factory, and accounts move through their own ceremony.
 
 ---
 

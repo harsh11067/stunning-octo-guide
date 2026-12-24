@@ -4,7 +4,8 @@
   "type": "module",
   "license": "Apache-2.0",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "app"
   ],
   "engines": {
     "node": ">=22.13"
@@ -22,22 +23,27 @@
     "vitest": "5.1.2"
   },
   "overrides": {
-    "axios": "1.23.0"
+    "axios": "1.23.0",
+    "semver": "7.8.6"
   },
   "scripts": {
     "setup": "./scripts/setup.sh",
     "contracts:build": "stellar contract build --out-dir target/wasm && tsx scripts/gen-specs.ts",
     "contracts:test": "cargo test -p quanta-tests",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p app",
     "verify:nums": "tsx scripts/derive-nums.ts",
     "deploy:testnet": "tsx scripts/deploy.ts",
     "demo": "tsx scripts/demo.ts",
-    "sponsor": "tsx packages/sponsor/src/main.ts",
-    "watchtower": "tsx packages/watchtower/src/main.ts",
-    "radar": "tsx packages/radar/src/main.ts",
+    "sponsor": "tsx --env-file-if-exists=.env packages/sponsor/src/main.ts",
+    "watchtower": "tsx --env-file-if-exists=.env packages/watchtower/src/main.ts",
+    "radar": "tsx --env-file-if-exists=.env packages/radar/src/main.ts",
     "quanta": "tsx packages/cli/src/main.ts",
     "verify": "tsx scripts/verify.ts",
-    "docs:render": "tsx scripts/render-docs.ts"
+    "docs:render": "tsx scripts/render-docs.ts",
+    "app": "npm run dev -w app",
+    "app:build": "npm run build -w app",
+    "app:test": "npm run test:e2e -w app",
+    "telegram:link": "tsx --env-file-if-exists=.env scripts/telegram-link.ts"
   }
 }

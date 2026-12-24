@@ -39,3 +39,17 @@ jobs:
         run: npx tsx scripts/gen-vectors.ts && git diff --exit-code vectors
       - name: Generated docs match proof.json
         run: npm run docs:render && git diff --exit-code readme.md docs/BENCHMARKS.md
+  app:
+    runs-on: ubuntu-24.04
+    env:
+      CI: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # The testnet flows need Friendbot, so they run by hand: npm run app:test
+      - run: npm run app:test -- story scene

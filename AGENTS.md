@@ -7,6 +7,7 @@ npm ci
 npm run verify        # read-only: checks deployments.json and proof.json against testnet
 npm run demo          # about 2 minutes, writes proof.json, needs no secrets
 npm run quanta -- --help
+npm run app           # web app on http://localhost:5173
 ```
 
 Node ≥ 22.13. For contract work, `npm run setup` once, then have `~/.cargo/bin` and `~/.local/bin` in `PATH`.
@@ -18,6 +19,7 @@ cargo fmt --all --check && cargo clippy --all-targets -- -D warnings
 npm run contracts:build && npm run contracts:test   # some tests load the compiled wasm
 npm run typecheck && npm test
 npm run docs:render                                 # after proof.json changes
+npm run app:test -- story scene                     # add `chain` for the testnet flows
 ```
 
 ## Know before editing
@@ -27,4 +29,6 @@ npm run docs:render                                 # after proof.json changes
 - `scripts/gen-vectors.ts` writes `vectors/interop.json`, which the Rust suite checks. Regenerate it after changing any signed message or encoding.
 - Simulate again after signing. The first simulation doesn't run `__check_auth`.
 - Build contracts with `stellar contract build`. The SDK refuses a plain `cargo build` for wasm.
+- `app/public/scene/quanta-scene.js` is a built bundle. Don't edit it. The page drives it through `app/src/scene/scene.ts`.
+- The scene is slow without a GPU, so only `scene.spec.ts` draws it.
 - Testnet is reset now and then. Then: `npm run deploy:testnet && npm run demo && npm run docs:render`.
