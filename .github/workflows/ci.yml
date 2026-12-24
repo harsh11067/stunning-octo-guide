@@ -52,4 +52,14 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       # The testnet flows need Friendbot, so they run by hand: npm run app:test
-      - run: npm run app:test -- story scene
+      - run: npm run app:test -- story pages scene
+  fuzz:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        target: [check_auth, verifiers, wots]
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install nightly --profile minimal
+      - run: cargo install cargo-fuzz --version 0.13.2 --locked
+      - run: cargo +nightly fuzz run --sanitizer none ${{ matrix.target }} -- -max_total_time=60 -max_len=16384

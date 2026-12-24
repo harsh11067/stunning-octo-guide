@@ -33,6 +33,12 @@ A `G...` guardian can be forged by the very attacker that lockdown is about. Onc
 
 **12. Only the canary we can vouch for announces a break.** Anyone can deploy a canary for a key they hold. The watchtower reports those as a possible simulation, not as "Ed25519 is broken".
 
+**13. One canary contract for two curves.** The length of the target key picks the curve: 32 bytes for Ed25519, 65 for P-256. Any other length is refused at deployment, because a canary with an unusable key could never trip and would look alive forever.
+
+**14. The OpenZeppelin policy counts signers, not signatures.** After a trip, only signers behind a verifier that the account listed as post-quantum count. `install` refuses a setup without enough of those, so a trip can't lock an account out for good. The ML-DSA verifier has its own context string, so a signature made for a `quanta-account` is worthless there, and the other way round.
+
+**15. A guardian's browser refuses to sign anything but the request on display.** A request code comes from someone else. The page decodes it, and rejects it unless every entry authorizes exactly one of two calls with exactly the arguments shown, and nothing underneath. A request that would also install a new recovery sheet is refused: the sheet is a second key, and someone passing the code along could have added their own.
+
 ## Practical
 
 - **Sessions** are "classical" because of their key type, not because of a flag someone could set wrong. ML-DSA sessions survive lockdown; Ed25519 sessions don't.

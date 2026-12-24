@@ -19,7 +19,7 @@ cargo fmt --all --check && cargo clippy --all-targets -- -D warnings
 npm run contracts:build && npm run contracts:test   # some tests load the compiled wasm
 npm run typecheck && npm test
 npm run docs:render                                 # after proof.json changes
-npm run app:test -- story scene                     # add `chain` for the testnet flows
+npm run app:test -- story pages scene               # add `chain live` for the testnet flows
 ```
 
 ## Know before editing
@@ -27,6 +27,7 @@ npm run app:test -- story scene                     # add `chain` for the testne
 - `contracts:build` regenerates `packages/sdk/src/specs.generated.ts`. Don't edit that file.
 - The table in `architecture.md` §2.5 is parsed by `contracts/tests/tests/suite/matrix.rs`. Changing it changes what the tests demand.
 - `scripts/gen-vectors.ts` writes `vectors/interop.json`, which the Rust suite checks. Regenerate it after changing any signed message or encoding.
+- `contracts/tests/fixtures/*.wasm` is OpenZeppelin's code, built by `scripts/build-oz-fixture.sh`. `contracts/tests/oz` and `fuzz` are workspaces of their own.
 - Simulate again after signing. The first simulation doesn't run `__check_auth`.
 - Build contracts with `stellar contract build`. The SDK refuses a plain `cargo build` for wasm.
 - `app/public/scene/quanta-scene.js` is a built bundle. Don't edit it. The page drives it through `app/src/scene/scene.ts`.

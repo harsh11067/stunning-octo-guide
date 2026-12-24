@@ -25,7 +25,7 @@ flowchart LR
     FACT["quanta-factory"]
     ACC["quanta-account (C...)<br/>__check_auth state machine"]
     CAN["quantum-canary (Ed25519 NUMS)"]
-    CANP["quantum-canary-p256 (optional)"]
+    CANP["quantum-canary (P-256 NUMS)"]
     DEMO["demo-canary (known key, SIMULATION)"]
     SAC["Stellar Asset Contracts (XLM, USDC…)"]
     OZ["Any OZ smart account<br/>+ mldsa-verifier + canary-policy"]
@@ -34,7 +34,7 @@ flowchart LR
   subgraph Data["Data sources"]
     RPC["Stellar RPC (getEvents, getLedgerEntries, simulate, send)"]
     HZN["Horizon (balances, signers, flags)"]
-    HUB["Hubble / BigQuery (network snapshot)"]
+    HUB["History archive (complete ledger state)"]
   end
 
   APP --> SDK
@@ -45,15 +45,15 @@ flowchart LR
   RPC --> ACC
   ACC -->|is_tripped| CAN
   ACC -->|is_tripped| CANP
+  OZ -->|is_tripped| CANP
   ACC --> SAC
   FACT -->|deploy| ACC
-  OZ -->|can_enforce reads| CAN
+  OZ -->|is_tripped| CAN
   WATCH --> RPC
   WATCH -->|sync_canaries / extend_ttl| ACC
   RADAR --> HZN
   RADAR --> RPC
   RADAR --> HUB
-  APP --> RADAR
   APP -->|own fee account| RPC
 ```
 
@@ -63,7 +63,9 @@ flowchart LR
 quantaswitch/
 ├─ contracts/                      # Rust, soroban-sdk = "=30.x" (pin exact at scaffold)
 │  ├─ quanta-account/              # custom account (P0)
-│  ├─ quantum-canary/              # Ed25519 NUMS canary (P0)
+│  ├─ quantum-canary/              # canary for Ed25519 or P-256 (P0)
+│  ├─ mldsa-verifier/              # ML-DSA signers for OpenZeppelin accounts
+│  ├─ canary-policy/               # canary protection for OpenZeppelin accounts
 │  ├─ quanta-factory/              # deterministic deploy + registry (P0)
 │  ├─ tests/                       # adversarial suite with really signed entries
 │  └─ shared/                      # types, errors, WOTS verifier, encoding helpers
@@ -72,15 +74,17 @@ quantaswitch/
 │  ├─ cli/                         # quanta CLI
 │  ├─ sponsor/                     # fee-payer relayer (Node/Hono)
 │  ├─ watchtower/                  # event ingest + actions + alerts
-│  └─ radar/                       # scanner, planner, exposure index
+│  └─ radar/                       # scanner, planner
 ├─ app/                            # web app (React + Vite), e2e tests
 ├─ scripts/
 │  ├─ derive-nums.ts               # reproduces canary target keys
 │  ├─ deploy.ts                    # deploy all contracts, write deployments.json
-│  ├─ demo.ts                      # full ceremony + attacks → proof.json
-│  └─ exposure-index.sql           # Hubble query
+│  └─ demo.ts                      # full ceremony + attacks → proof.json
+├─ tools/exposure-index/           # Rust: counts all of Mainnet from its history archive
+├─ fuzz/                           # cargo-fuzz targets
 ├─ vectors/                        # ML-DSA KAT + interop vectors, WOTS vectors
 ├─ proof.json                      # contract IDs + tx hashes (generated)
+├─ exposure-index.json             # the last count (generated)
 └─ docs/                           # DECISIONS.md, BENCHMARKS.md, TESTING.md
 ```
 
@@ -90,7 +94,11 @@ quantaswitch/
 
 ### 2.1 Design choice: custom account first, OZ adapter second
 - **Primary:** a self-contained `CustomAccountInterface` implementation. The phase state machine is the product, and it is clearer (and easier for judges to audit) as one contract than as a web of OZ context rules.
-- **Secondary (planned, not built):** the canary and ML-DSA verification as OZ-compatible plugins (`mldsa-verifier`, `canary-policy`). Any existing OZ smart account gets canary protection without migrating. Note: OZ external-signer key data is capped at **256 bytes**, so the verifier follows the pattern proven by mldsa-smart-account-demo: `key_data = sha256(pubkey)`, and the pubkey travels inside `sig_data`.
+- **Secondary:** two plugins for OpenZeppelin smart accounts (`stellar-accounts` 0.8), whose own code stays untouched. An existing account adds them without moving.
+  - `mldsa-verifier` implements OZ's `Verifier`. OZ caps a signer's key data at **256 bytes**, so it follows the pattern proven by mldsa-smart-account-demo: `key_data = sha256(pubkey)`, and `sig_data = pubkey ‖ signature`. It has its own ML-DSA context, `quantaswitch-oz-v1`.
+  - `canary-policy` implements OZ's `Policy`. While every canary is alive, a rule needs `threshold` signers. After a trip, only signers behind a listed post-quantum verifier count, and it needs `pq_threshold` of them. A canary that can't be read counts as tripped. `install` refuses a setup that could never sign again after a trip.
+  - An OZ account may have several rules, and the caller picks which one to use. The policy has to sit on every rule that a classical key can satisfy.
+  - The tests run against OpenZeppelin's own code, compiled in `contracts/tests/oz`.
 
 ### 2.2 Types
 
@@ -222,10 +230,10 @@ Topics are `("qs", name)`: `armed`, `phase`, `lockdown`, `lockdown_lifted`, `pq_
 ```rust
 #[contracttype] pub enum CanaryStatus { Alive, Tripped(u32 /*ledger*/, Address /*claimant*/) }
 
-pub fn __constructor(env, target_pk: BytesN<32>, label: String, nums_msg: Bytes, bounty_token: Address)
+pub fn __constructor(env, target_pk: Bytes, label: String, nums_msg: Bytes, bounty_token: Address)
 pub fn fund(env, from: Address, amount: i128)              // from.require_auth(); anyone
 pub fn message_for(env, claimant: Address) -> Bytes        // "QSCANARY/v1" ‖ network_id ‖ xdr(self) ‖ xdr(claimant)
-pub fn trip(env, claimant: Address, sig: BytesN<64>)       // ed25519_verify(target_pk, message_for(claimant), sig) — traps if invalid
+pub fn trip(env, claimant: Address, sig: BytesN<64>)       // 32-byte key: Ed25519, 65-byte key: P-256. Traps if invalid
                                                            // status = Tripped; transfer full bounty to claimant; emit ("canary","tripped")
 pub fn is_tripped(env) -> bool
 pub fn status(env) -> CanaryStatus
@@ -237,7 +245,7 @@ pub fn info(env) -> CanaryInfo                             // target, label, NUM
 - **Front-running:** the message includes `claimant`, so a copied signature only pays the original claimant.
 - **`trip` needs no auth from `claimant`** (the signature is the authorization). Bounty goes to `claimant`.
 - **NUMS derivation** (`scripts/derive-nums.ts`): `hash_to_curve` suite `edwards25519_XMD:SHA-512_ELL2_RO_` (RFC 9380), DST `QUANTASWITCH-CANARY-V1_XMD:SHA-512_ELL2_RO_`, msg = the string stored in `nums_msg`. The output point is cofactor-cleared by the suite and encoded as 32 bytes. Anyone can verify `target_pk` from `nums_msg` with `@noble/curves`.
-- **`quantum-canary-p256`** (planned, not built): same contract using `secp256r1_verify(pk65, sha256(message), sig)` and a P-256 NUMS point (`P256_XMD:SHA-256_SSWU_RO_`). It protects passkey-based sessions: a P-256 break trips it.
+- **P-256:** the same contract. A 65-byte `target_pk` selects `secp256r1_verify(target_pk, sha256(message), sig)`. Its NUMS point comes from suite `P256_XMD:SHA-256_SSWU_RO_`, DST `QUANTASWITCH-CANARY-V1_P256_XMD:SHA-256_SSWU_RO_`. P-256 signs in passkeys and phones, and one algorithm breaks both curves, so new accounts watch both canaries.
 - **`demo-canary`:** identical bytecode deployed with a *known* key derived from the public string `"QUANTASWITCH DEMO — THIS KEY IS PUBLIC"`. `label` = `"SIMULATION"`. A demo run deploys a fresh one each time (a tripped canary stays tripped forever).
 
 ---
@@ -315,7 +323,7 @@ Typed errors map contract error codes. `explain(entry)` returns a human-readable
   - Offers, LP shares, claimable balances, data entries, sponsorships → "manual: close/withdraw first", with a link.
   - Output a dry-run with simulated fees, then executable steps (signed by the G key, today's classical key; that's fine before lockdown).
   - **2027 mode (Stage 2 CAP, planned, not built):** in-place `set_options(add PQ signer) → master weight 0`. Same UI, different strategy.
-- **Exposure Index:** `scripts/exposure-index.sql` on SDF's public Hubble dataset (BigQuery `crypto-stellar.crypto_stellar`, `accounts_current` etc. — verify table names at build time). Metrics: total XLM in G-accounts (all exposed by construction), **dormant exposed** (no activity ≥ 1 / 2 / 5 years), concentration (top 100 / 1000), accounts using only pre-auth/hash-x signers with master weight 0 (rare edge cases), count of QuantaSwitch accounts (factory events), value protected. Output is a dated `exposure-YYYY-MM-DD.json`. The UI always shows the snapshot date and query hash.
+- **Exposure Index:** `npm run exposure:index` downloads one complete ledger state (about 5 GB) from SDF's Mainnet history archive, checks every file against its hash, and counts all classic accounts: how much XLM Ed25519 alone can move, how much sits in accounts that no signature can move any more, how much hasn't moved since Protocol 19 (June 2022), and how concentrated it is. The result is `exposure-index.json`, with the ledger and its closing time. The web app shows it. Not counted: XLM inside contracts, claimable balances, offers and pools, and every other asset.
 
 ---
 
@@ -381,7 +389,8 @@ sequenceDiagram
 
 Measured on testnet: [`docs/BENCHMARKS.md`](./docs/BENCHMARKS.md). Every operation stays under 4% of the network's CPU limit.
 
----|---|---|
+| Signature | Bytes | Work |
+|---|---|---|
 | Classical | 64 | 1 × ed25519 |
 | Pq (ML-DSA-65) | 1952 + 3309 = **5261** | 1 × sha256(1952 B) + 1 × ML-DSA-65 |
 | Hybrid | 5325 | both |
@@ -448,4 +457,4 @@ Rules: re-simulate after signing (always). Record CPU instructions, memory bytes
 - Canaries are read live on every signature that relies on Ed25519. Latching inside a refused `__check_auth` is impossible (§2.4).
 - WOTS verification is affordable. No Lamport.
 - The SDK encodes through the contracts' own interface specs, and `vectors/interop.json` pins the bytes.
-- Hubble: `crypto_stellar_dbt.accounts_current` and `account_signers_current`. The query is written but not run, since it's billed.
+- The Exposure Index reads the history archive instead of Hubble. It is free, complete, and anyone can check it against the ledger's hash.
