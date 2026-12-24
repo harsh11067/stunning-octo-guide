@@ -1,0 +1,32 @@
+{
+  "all": {
+    "accounts": 11351113,
+    "xlm": 104587780213
+  },
+  "archive": "https://history.stellar.org/prd/core-live/core_live_001",
+  "closed_at": "2026-12-24T04:46:15Z",
+  "core": "stellar-core 30.0.0 (0e49751aa9ddf892302cca02cea7f3f5d97df9f1)",
+  "exposed": {
+    "accounts": 11196551,
+    "xlm": 49143984181
+  },
+  "exposed_silent_since_protocol_19": {
+    "accounts": 8393886,
+    "xlm": 15718971663
+  },
+  "exposed_top_100": {
+    "accounts": 100,
+    "xlm": 35807770425
+  },
+  "exposed_top_1000": {
+    "accounts": 1000,
+    "xlm": 41063577950
+  },
+  "ledger": 66159231,
+  "locked_forever": {
+    "accounts": 153451,
+    "xlm": 55443619132
+  },
+  "network": "public",
+  "protocol_19_ledger": 41232715
+}
