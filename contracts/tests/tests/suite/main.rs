@@ -7,6 +7,7 @@ mod invariants;
 mod limits;
 mod lockdown;
 mod matrix;
+mod oz;
 mod recovery;
 mod wasm;
 

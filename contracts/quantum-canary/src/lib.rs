@@ -1,10 +1,12 @@
 #![no_std]
-//! Quantum Canary: a bounty behind an Ed25519 key that nobody knows.
+//! Quantum Canary: a bounty behind a public key whose secret nobody knows.
 //!
 //! `target_pk` is a nothing-up-my-sleeve point derived with RFC 9380
 //! hash-to-curve from the public string `nums_msg`. A valid signature under it
-//! can only exist if Ed25519 is broken. There is no admin, no pause and no
-//! upgrade path: the host's `ed25519_verify` is the only judge.
+//! can only exist if its curve is broken. The length of the key says which
+//! curve: 32 bytes is Ed25519, 65 bytes (uncompressed) is P-256, the curve
+//! behind passkeys. There is no admin, no pause and no upgrade path: the
+//! host's signature check is the only judge.
 
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, token::TokenClient,
@@ -13,6 +15,8 @@ use soroban_sdk::{
 
 pub const MESSAGE_TAG: &[u8] = b"QSCANARY/v1";
 const DAY: u32 = 17_280;
+const ED25519_KEY: u32 = 32;
+const P256_KEY: u32 = 65;
 
 #[contracterror]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,6 +25,8 @@ pub enum CanaryError {
     AlreadyTripped = 1,
     NotTripped = 2,
     InvalidAmount = 3,
+    /// Neither an Ed25519 nor an uncompressed P-256 public key.
+    InvalidTarget = 4,
 }
 
 #[contracttype]
@@ -34,7 +40,7 @@ pub enum CanaryStatus {
 #[contracttype]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CanaryInfo {
-    pub target_pk: BytesN<32>,
+    pub target_pk: Bytes,
     pub label: String,
     pub nums_msg: Bytes,
     pub bounty_token: Address,
@@ -75,11 +81,20 @@ pub struct QuantumCanary;
 impl QuantumCanary {
     pub fn __constructor(
         env: Env,
-        target_pk: BytesN<32>,
+        target_pk: Bytes,
         label: String,
         nums_msg: Bytes,
         bounty_token: Address,
-    ) {
+    ) -> Result<(), CanaryError> {
+        // A canary with an unusable key could never trip, and would look alive.
+        let usable = match target_pk.len() {
+            ED25519_KEY => true,
+            P256_KEY => target_pk.get(0) == Some(4),
+            _ => false,
+        };
+        if !usable {
+            return Err(CanaryError::InvalidTarget);
+        }
         let s = env.storage().instance();
         s.set(&Key::Target, &target_pk);
         s.set(&Key::Label, &label);
@@ -87,6 +102,7 @@ impl QuantumCanary {
         s.set(&Key::Token, &bounty_token);
         s.set(&Key::Status, &CanaryStatus::Alive);
         Self::extend(&env);
+        Ok(())
     }
 
     /// Adds to the bounty. Anyone can.
@@ -120,9 +136,16 @@ impl QuantumCanary {
         if Self::is_tripped(env.clone()) {
             return Err(CanaryError::AlreadyTripped);
         }
-        let target: BytesN<32> = env.storage().instance().get(&Key::Target).unwrap();
+        let target: Bytes = env.storage().instance().get(&Key::Target).unwrap();
         let msg = Self::message_for(env.clone(), claimant.clone());
-        env.crypto().ed25519_verify(&target, &msg, &sig);
+        if let Ok(ed25519) = BytesN::<32>::try_from(&target) {
+            env.crypto().ed25519_verify(&ed25519, &msg, &sig);
+        } else {
+            // ECDSA over SHA-256. The host accepts low-S signatures only.
+            let p256: BytesN<65> = target.try_into().unwrap();
+            let digest = env.crypto().sha256(&msg);
+            env.crypto().secp256r1_verify(&p256, &digest, &sig);
+        }
 
         let ledger = env.ledger().sequence();
         env.storage().instance().set(

@@ -14,12 +14,14 @@ import {
 } from "@stellar/stellar-sdk";
 import { ACCOUNT_ERRORS, CANARY_ERRORS, QuantaError, parseError } from "./errors.ts";
 import type { PqKey, PqKeyRef, PqSignature, Signer } from "./keys.ts";
-import { ACCOUNT_SPEC, CANARY_SPEC, FACTORY_SPEC } from "./specs.generated.ts";
+import { ACCOUNT_SPEC, CANARY_SPEC, FACTORY_SPEC, POLICY_SPEC, VERIFIER_SPEC } from "./specs.generated.ts";
 
 export const specs = {
   account: new contract.Spec(ACCOUNT_SPEC),
   canary: new contract.Spec(CANARY_SPEC),
   factory: new contract.Spec(FACTORY_SPEC),
+  policy: new contract.Spec(POLICY_SPEC),
+  verifier: new contract.Spec(VERIFIER_SPEC),
 };
 
 export interface SpendLimit {
@@ -76,9 +78,12 @@ export interface TxResult {
   bytes: number;
 }
 
+/** Signs for a custom account of another kind, in that account's own format. */
+export type ForeignSigner = (payload: Uint8Array) => xdr.ScVal;
+
 export interface CallOptions {
   /** Signers for each account that must authorize. */
-  signers?: Record<string, Signer | Keypair>;
+  signers?: Record<string, Signer | ForeignSigner | Keypair>;
   /** Ledgers until the authorization expires. Default: 60, about 5 minutes. */
   validFor?: number;
 }
@@ -131,10 +136,31 @@ export class QuantaSwitch {
     return sim.result!.retval;
   }
 
+  /** Finds out which authorizations a call needs, without signing any. */
+  async prepare(id: string, fn: string, args: xdr.ScVal[], names = ACCOUNT_ERRORS): Promise<AuthorizedCall & { ledger: number }> {
+    const func = invocation(id, fn, args);
+    const sim = ok(await this.server.simulateTransaction(this.#tx({ func, auth: [] })), names);
+    return { func, auth: sim.result?.auth ?? [], recorded: sim.transactionData.build(), ledger: sim.latestLedger };
+  }
+
+  /** Signs one entry of a prepared call. It stays valid until ledger `until`. */
+  signEntry(entry: xdr.SorobanAuthorizationEntry, signer: Signer | ForeignSigner | Keypair, until: number): Promise<xdr.SorobanAuthorizationEntry> {
+    if (signer instanceof Keypair) return authorizeEntry(entry, signer, until, this.passphrase);
+    return authorizeEntry(
+      entry,
+      async (_, payload) => {
+        const s = await signer(payload);
+        return { signatureScVal: s instanceof xdr.ScVal ? s : specs.account.nativeToScVal(s, signatureType) };
+      },
+      until,
+      this.passphrase,
+    );
+  }
+
   /**
-   * Finds out which authorizations a call needs and signs them. Simulation in
-   * record mode doesn't run `__check_auth`, so whoever submits the result has
-   * to simulate again with the signed entries.
+   * Prepares a call and signs everything it needs. Simulation in record mode
+   * doesn't run `__check_auth`, so whoever submits the result has to simulate
+   * again with the signed entries.
    */
   async authorize(
     id: string,
@@ -143,28 +169,17 @@ export class QuantaSwitch {
     { signers = {}, validFor = 60 }: CallOptions = {},
     names = ACCOUNT_ERRORS,
   ): Promise<AuthorizedCall> {
-    const func = invocation(id, fn, args);
-    const sim = ok(await this.server.simulateTransaction(this.#tx({ func, auth: [] })), names);
-    const until = sim.latestLedger + validFor;
-    const auth = await Promise.all(
-      (sim.result?.auth ?? []).map((entry) => {
+    const { func, auth, recorded, ledger } = await this.prepare(id, fn, args, names);
+    const signed = await Promise.all(
+      auth.map((entry) => {
         const who = authorizer(entry);
         if (who === undefined) return entry; // covered by the transaction source
         const signer = signers[who];
         if (!signer) throw new Error(`${who} must authorize ${fn}, but has no signer`);
-        if (signer instanceof Keypair)
-          return authorizeEntry(entry, signer, until, this.passphrase);
-        return authorizeEntry(
-          entry,
-          async (_, payload) => ({
-            signatureScVal: specs.account.nativeToScVal(await signer(payload), signatureType),
-          }),
-          until,
-          this.passphrase,
-        );
+        return this.signEntry(entry, signer, ledger + validFor);
       }),
     );
-    return { func, auth, recorded: sim.transactionData.build() };
+    return { func, auth: signed, recorded };
   }
 
   async invoke(
@@ -182,7 +197,7 @@ export class QuantaSwitch {
     from: string,
     to: string,
     amount: bigint,
-    signer: Signer | Keypair,
+    signer: Signer | ForeignSigner | Keypair,
   ): Promise<TxResult> {
     return this.invoke(token, "transfer", transferArgs(from, to, amount), {
       signers: { [from]: signer },

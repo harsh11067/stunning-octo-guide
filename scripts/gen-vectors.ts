@@ -2,8 +2,7 @@
 import { writeFileSync } from "node:fs";
 import { ml_dsa44, ml_dsa65, ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import { Keypair, StrKey, hash } from "@stellar/stellar-sdk";
-import { AUTH_CONTEXT, DEMO_STRING, demoKey, POP_CONTEXT, popMessage, PqKey, specs, toHex, type QuantaSig, utf8, WotsKey } from "../packages/sdk/src/index.ts";
-import { NUMS_DST, NUMS_MESSAGE, numsPoint } from "./nums.ts";
+import { AUTH_CONTEXT, DEMO_STRING, NUMS_DST, NUMS_MESSAGE, OZ_CONTEXT, P256_DST, P256_MESSAGE, demoKey, demoP256, numsPoint, p256Point, POP_CONTEXT, popMessage, PqKey, specs, toHex, type QuantaSig, utf8, WotsKey } from "../packages/sdk/src/index.ts";
 
 const fill = (n: number, len = 32) => new Uint8Array(len).fill(n);
 const passphrase = "QuantaSwitch test vectors";
@@ -23,6 +22,7 @@ const mldsa = ([44, 65, 87] as const).map((alg) => {
     signature: sign(payload, AUTH_CONTEXT),
     pop_message: toHex(pop),
     pop_signature: sign(pop, POP_CONTEXT),
+    oz_signature: sign(payload, OZ_CONTEXT),
   };
 });
 
@@ -50,6 +50,7 @@ const out = {
   wots,
   scval,
   nums: { message: NUMS_MESSAGE, dst: NUMS_DST, point: toHex(numsPoint()) },
-  demo: { message: DEMO_STRING, public_key: toHex(demoKey().rawPublicKey()) },
+  nums_p256: { message: P256_MESSAGE, dst: P256_DST, point: toHex(p256Point()) },
+  demo: { message: DEMO_STRING, public_key: toHex(demoKey().rawPublicKey()), p256_public_key: toHex(demoP256.publicKey()), p256_signature: toHex(demoP256.sign(payload)) },
 };
 writeFileSync(new URL("../vectors/interop.json", import.meta.url), `${JSON.stringify(out, null, 1)}\n`);

@@ -13,8 +13,11 @@ soroban-sdk = { workspace = true, features = ["testutils"] }
 quanta-shared = { workspace = true }
 quanta-account = { path = "../quanta-account" }
 quantum-canary = { path = "../quantum-canary" }
+mldsa-verifier = { path = "../mldsa-verifier" }
+canary-policy = { path = "../canary-policy" }
 ml-dsa = { workspace = true }
 ed25519-dalek = { workspace = true }
+p256 = { workspace = true }
 sha2 = "0.10"
 hkdf = "0.12"
 

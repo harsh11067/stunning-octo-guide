@@ -1,6 +1,7 @@
 //! `vectors/interop.json` is written by the TypeScript SDK. Every value in it
 //! has to agree with RustCrypto and be accepted by the Soroban host.
 
+use mldsa_verifier::{MlDsaVerifier, MlDsaVerifierClient, OZ_CONTEXT};
 use quanta_account::{
     shared::{pop, wots, PqAlg, PqSig, WotsSig, AUTH_CONTEXT, POP_CONTEXT},
     QuantaSig, SessionSig,
@@ -56,7 +57,31 @@ fn ml_dsa_matches_noble_and_the_host() {
             key.raw_sign(&bytes(&c["pop_message"]), POP_CONTEXT),
             bytes(&c["pop_signature"])
         );
+        assert_eq!(
+            key.raw_sign(&payload, OZ_CONTEXT),
+            bytes(&c["oz_signature"])
+        );
+        let both = [key.pk.clone(), bytes(&c["oz_signature"])].concat();
+        let verifier = MlDsaVerifierClient::new(&env, &env.register(MlDsaVerifier, ()));
+        assert!(verifier.verify(&msg, &hash, &Bytes::from_slice(&env, &both)));
     }
+}
+
+/// The P-256 points of the SDK: the real canary's target, which must be on the
+/// curve, and the public demo key, whose signature the host must accept.
+#[test]
+fn p256_matches_the_sdk() {
+    let (env, v) = (Env::default(), vectors());
+    let point = bytes(&v["nums_p256"]["point"]);
+    assert_eq!((point.len(), point[0]), (65, 4));
+    p256::PublicKey::from_sec1_bytes(&point).unwrap();
+
+    let message = Bytes::from_slice(&env, &[0x5a; 32]);
+    env.crypto().secp256r1_verify(
+        &BytesN::from_array(&env, &arr(&v["demo"]["p256_public_key"])),
+        &env.crypto().sha256(&message),
+        &BytesN::from_array(&env, &arr(&v["demo"]["p256_signature"])),
+    );
 }
 
 #[test]

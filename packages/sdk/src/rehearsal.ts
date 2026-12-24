@@ -2,6 +2,7 @@
  * Tools to rehearse Q-Day and to attack an account for real. Nothing in the
  * product depends on this file: it exists so that claims can be checked.
  */
+import { p256 } from "@noble/curves/nist.js";
 import {
   Address,
   Contract,
@@ -18,24 +19,37 @@ import { fromHex, toHex, utf8 } from "./bytes.ts";
 import { type AuthorizedCall, type QuantaSwitch, type QuantumCanary, type TxResult, buildTx, sendAndWait, specs, txFailure } from "./client.ts";
 import { ACCOUNT_ERRORS, parseError } from "./errors.ts";
 
+/** Creates a contract from code that is already on chain. Returns its address. */
+export function createContract(qs: QuantaSwitch, wasmHash: Uint8Array, constructorArgs: xdr.ScVal[]): Promise<TxResult> {
+  const address = Address.fromString(qs.submitter.address);
+  const { body } = Operation.createCustomContract({ address, wasmHash, constructorArgs });
+  if (body.type !== "invokeHostFunction") throw new Error("unreachable");
+  return qs.submitter.submit({ func: body.invokeHostFunctionOp.hostFunction, auth: [] });
+}
+
 /** The simulation canary's key is sha256 of this string. Anyone can trip it. */
 export const DEMO_STRING = "QUANTASWITCH DEMO — THIS KEY IS PUBLIC";
 export const demoKey = (): Keypair => Keypair.fromRawEd25519Seed(hash(utf8(DEMO_STRING)));
 
+/** The same public secret, used on the P-256 curve. */
+export const demoP256 = {
+  publicKey: (): Uint8Array => p256.getPublicKey(hash(utf8(DEMO_STRING)), false),
+  /** ECDSA over SHA-256 with a low S, which is what the canary accepts. */
+  sign: (msg: Uint8Array): Uint8Array => p256.sign(msg, hash(utf8(DEMO_STRING)), { lowS: true }),
+};
+
 /** Deploys a canary that is labelled SIMULATION and whose key is public. */
-export async function deploySimulationCanary(qs: QuantaSwitch, wasmHash: string, bountyToken: string): Promise<{ canary: QuantumCanary; tx: TxResult }> {
-  const { body } = Operation.createCustomContract({
-    address: Address.fromString(qs.submitter.address),
-    wasmHash: fromHex(wasmHash),
-    constructorArgs: specs.canary.funcArgsToScVals("__constructor", {
-      target_pk: demoKey().rawPublicKey(),
-      label: "SIMULATION",
-      nums_msg: utf8(DEMO_STRING),
-      bounty_token: bountyToken,
-    }),
-  });
-  if (body.type !== "invokeHostFunction") throw new Error("unreachable");
-  const tx = await qs.submitter.submit({ func: body.invokeHostFunctionOp.hostFunction, auth: [] });
+export async function deploySimulationCanary(
+  qs: QuantaSwitch,
+  wasmHash: string,
+  bountyToken: string,
+  target: Uint8Array = demoKey().rawPublicKey(),
+): Promise<{ canary: QuantumCanary; tx: TxResult }> {
+  const tx = await createContract(
+    qs,
+    fromHex(wasmHash),
+    specs.canary.funcArgsToScVals("__constructor", { target_pk: target, label: "SIMULATION", nums_msg: utf8(DEMO_STRING), bounty_token: bountyToken }),
+  );
   return { canary: qs.canary(scValToNative(tx.value!)), tx };
 }
 

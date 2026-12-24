@@ -96,7 +96,7 @@ fn trip_survives_a_failing_payout() {
     let c = w.env.register(
         QuantumCanary,
         QuantumCanaryArgs::__constructor(
-            &w.canary_key.pk(&w.env),
+            &w.canary_key.pk(&w.env).into(),
             &String::from_str(&w.env, "SIMULATION"),
             &Bytes::new(&w.env),
             &not_a_token,
@@ -148,4 +148,91 @@ fn funding_keeps_the_canary_alive() {
     w.advance(90 * DAY); // exactly 30 days left: the threshold
     fund(&w, 1);
     assert_eq!(ttl(), 120 * DAY);
+}
+
+// ---- P-256 ------------------------------------------------------------------
+
+mod p256_key {
+    use super::*;
+    use p256::ecdsa::{signature::Signer as _, Signature, SigningKey};
+
+    pub fn key() -> SigningKey {
+        SigningKey::from_slice(&[5; 32]).unwrap()
+    }
+    pub fn target(w: &World) -> Bytes {
+        let point = key().verifying_key().to_encoded_point(false);
+        Bytes::from_slice(&w.env, point.as_bytes())
+    }
+    pub fn sign(msg: &[u8]) -> Signature {
+        let s: Signature = key().sign(msg);
+        s.normalize_s().unwrap_or(s)
+    }
+}
+
+fn canary_for(w: &World, target: Bytes) -> Address {
+    let label = String::from_str(&w.env, "SIMULATION");
+    let none = Bytes::new(&w.env);
+    let args = QuantumCanaryArgs::__constructor(&target, &label, &none, &w.token);
+    w.env.register(QuantumCanary, args)
+}
+
+#[test]
+fn a_p256_canary_trips_on_a_p256_signature_only() {
+    let w = World::new();
+    let c = canary_for(&w, p256_key::target(&w));
+    let c = QuantumCanaryClient::new(&w.env, &c);
+    w.env.mock_all_auths();
+    StellarAssetClient::new(&w.env, &w.token).mint(&w.sink, &900);
+    c.fund(&w.sink, &900);
+    let (claimant, thief) = (Address::generate(&w.env), Address::generate(&w.env));
+    let msg = to_vec(&c.message_for(&claimant));
+
+    let ed = w.canary_key.sign(&w.env, &msg);
+    assert!(c.try_trip(&claimant, &ed).is_err());
+    let sig = p256_key::sign(&msg);
+    let good = BytesN::from_array(&w.env, &sig.to_bytes().into());
+    assert!(c.try_trip(&thief, &good).is_err());
+    // (r, n-s) also satisfies the ECDSA equation. The host refuses it.
+    let (r, s) = sig.split_scalars();
+    let twin = p256::ecdsa::Signature::from_scalars(*r, -*s).unwrap();
+    let twin = BytesN::from_array(&w.env, &twin.to_bytes().into());
+    assert!(c.try_trip(&claimant, &twin).is_err());
+    assert!(!c.is_tripped());
+
+    c.trip(&claimant, &good);
+    assert!(c.is_tripped());
+    assert_eq!(TokenClient::new(&w.env, &w.token).balance(&claimant), 900);
+}
+
+#[test]
+fn an_account_locks_down_on_either_curve() {
+    let w = World::new();
+    let c = canary_for(&w, p256_key::target(&w));
+    let mut params = w.arm_params();
+    params.canaries.push_back(c.clone());
+    w.arm(&params).unwrap();
+    assert!(w.spend(By::C(&w.ed), 1).is_ok());
+    let c = QuantumCanaryClient::new(&w.env, &c);
+    let msg = to_vec(&c.message_for(&w.sink));
+    let sig = BytesN::from_array(&w.env, &p256_key::sign(&msg).to_bytes().into());
+    c.trip(&w.sink, &sig);
+    assert!(w.spend(By::C(&w.ed), 1).is_err());
+    assert!(w.spend(By::P(&w.pq), 1).is_ok());
+}
+
+/// Such a canary could never trip, and would look alive forever.
+#[test]
+fn unusable_targets_are_refused() {
+    let w = World::new();
+    let good = to_vec(&p256_key::target(&w));
+    let mut hybrid = good.clone();
+    hybrid[0] = 6;
+    let long = [good.clone(), vec![0]].concat();
+    for bad in [&[][..], &[1; 31], &[1; 33], &good[..64], &hybrid, &long] {
+        let target = Bytes::from_slice(&w.env, bad);
+        let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            canary_for(&w, target);
+        }));
+        assert!(made.is_err(), "{} bytes", bad.len());
+    }
 }

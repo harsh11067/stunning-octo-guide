@@ -418,6 +418,20 @@ impl World {
         func: &str,
         args: &Vec<Val>,
     ) -> xdr::SorobanAuthorizationEntry {
+        self.entry_with(who, contract, func, args, |payload| {
+            by.sign(&self.env, payload).into_val(&self.env)
+        })
+    }
+
+    /// An authorization entry for any custom account, signed by `sign`.
+    pub fn entry_with(
+        &self,
+        who: &Address,
+        contract: &Address,
+        func: &str,
+        args: &Vec<Val>,
+        sign: impl FnOnce(&[u8; 32]) -> Val,
+    ) -> xdr::SorobanAuthorizationEntry {
         let nonce = self.nonce.replace(self.nonce.get() + 1);
         let expiration = self.now() + 1_000;
         let args: std::vec::Vec<ScVal> = args
@@ -440,7 +454,7 @@ impl World {
                 invocation: invocation.clone(),
             });
         let payload = sha256(&[&preimage.to_xdr(Limits::none()).unwrap()]);
-        let sig: Val = by.sign(&self.env, &payload).into_val(&self.env);
+        let sig = sign(&payload);
         xdr::SorobanAuthorizationEntry {
             credentials: xdr::SorobanCredentials::Address(xdr::SorobanAddressCredentials {
                 address: ScAddress::from(who),
@@ -531,11 +545,11 @@ impl Default for World {
     }
 }
 
-type CanaryArgs = (BytesN<32>, String, Bytes, Address);
+type CanaryArgs = (Bytes, String, Bytes, Address);
 
 fn canary_args(env: &Env, key: &Ed, token: &Address) -> CanaryArgs {
     (
-        key.pk(env),
+        key.pk(env).into(),
         String::from_str(env, "SIMULATION"),
         Bytes::from_slice(env, b"test"),
         token.clone(),
