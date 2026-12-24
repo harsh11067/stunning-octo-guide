@@ -107,8 +107,8 @@ export class QuantaSwitch {
     this.submitter = o.submitter;
   }
 
-  /** A client whose transactions are paid by a local Ed25519 fee account. */
-  static withFeeAccount(rpcUrl: string, passphrase: string, payer: Keypair): QuantaSwitch {
+  /** A client whose transactions are paid by an Ed25519 fee account. */
+  static withFeeAccount(rpcUrl: string, passphrase: string, payer: Keypair | TxSigner): QuantaSwitch {
     const server = new rpc.Server(rpcUrl);
     const submitter = new FeeAccount(server, passphrase, payer);
     return new QuantaSwitch({ server, passphrase, submitter });
@@ -248,15 +248,21 @@ export interface FeeAccountOptions {
   maxFee?: bigint;
 }
 
-/** Submits with a local Ed25519 key that only ever pays fees. */
+/** An Ed25519 account whose key lives elsewhere, such as in a browser wallet. */
+export interface TxSigner {
+  address: string;
+  sign(tx: Transaction): Promise<Transaction>;
+}
+
+/** Submits transactions paid by one Ed25519 account. */
 export class FeeAccount implements Submitter {
   readonly server: rpc.Server;
   readonly passphrase: string;
-  readonly #key: Keypair;
+  readonly #key: Keypair | TxSigner;
   readonly #options: FeeAccountOptions;
   #queue: Promise<unknown> = Promise.resolve();
 
-  constructor(server: rpc.Server, passphrase: string, key: Keypair, options: FeeAccountOptions = {}) {
+  constructor(server: rpc.Server, passphrase: string, key: Keypair | TxSigner, options: FeeAccountOptions = {}) {
     this.#options = options;
     this.server = server;
     this.passphrase = passphrase;
@@ -264,7 +270,7 @@ export class FeeAccount implements Submitter {
   }
 
   get address(): string {
-    return this.#key.publicKey();
+    return this.#key instanceof Keypair ? this.#key.publicKey() : this.#key.address;
   }
 
   /** One at a time: transactions of one account are ordered by sequence number. */
@@ -287,8 +293,12 @@ export class FeeAccount implements Submitter {
     return this.send(tx);
   }
 
-  async send(tx: Transaction): Promise<TxResult> {
-    tx.sign(this.#key);
+  async send(unsigned: Transaction): Promise<TxResult> {
+    let tx = unsigned;
+    if (this.#key instanceof Keypair) tx.sign(this.#key);
+    else tx = await this.#key.sign(unsigned);
+    // A wallet may only add a signature. Anything else changes the hash.
+    if (hex(tx.hash()) !== hex(unsigned.hash())) throw new Error("the wallet returned a different transaction");
     const res = await sendAndWait(this.server, tx);
     if (res.status !== "SUCCESS") throw txFailure(res, tx);
     return {

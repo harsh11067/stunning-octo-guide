@@ -4,9 +4,8 @@
  * named here. Writes proof.json. Needs no secrets and no local setup.
  */
 import { writeFileSync } from "node:fs";
-import { Address, Keypair, Operation, hash, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { Keypair, type xdr } from "@stellar/stellar-sdk";
 import {
-  ACCOUNT_ERRORS,
   type ArmParams,
   type AuthorizedCall,
   CANARY_ERRORS,
@@ -16,14 +15,19 @@ import {
   type Signer,
   type TxResult,
   WotsKey,
+  demoKey,
+  deploySimulationCanary,
   invocation,
+  landRefusal,
+  recoveryKey,
+  sessionKey,
   signWith,
   specs,
   transferArgs,
   utf8,
 } from "../packages/sdk/src/index.ts";
-import { PASSPHRASE, XLM, explorer, freshClient, landFailure, loadDeployments, server, waitForLedger } from "./lib.ts";
-import { DEMO_STRING, numsPoint } from "./nums.ts";
+import { PASSPHRASE, XLM, explorer, freshClient, loadDeployments, server, waitForLedger } from "./lib.ts";
+import { numsPoint } from "./nums.ts";
 
 const d = loadDeployments();
 const token = d.native_token;
@@ -68,7 +72,7 @@ class Story {
   }
   async fails(id: string, name: string, error: string, call: AuthorizedCall, o: { names?: Map<number, string>; touches?: string[]; keys?: xdr.LedgerKey[] } = {}) {
     const touches = o.touches ?? [this.acct.id, d.canary_ed25519];
-    const r = await landFailure(this.payer, call, error, o.names ?? ACCOUNT_ERRORS, touches, o.keys);
+    const r = await landRefusal(server, PASSPHRASE, this.payer, call, { ...o, touches, expect: error });
     this.#add({ id, name, expect: "fail", error: r.error, tx: r.hash, explorer: explorer(r.hash) });
   }
   #add(r: Row) {
@@ -121,15 +125,6 @@ class Story {
     return signWith.hybrid(this.ed, this.pq);
   }
 }
-
-const sessionKey = (id: string, n: number) =>
-  xdr.LedgerKey.contractData(
-    new xdr.LedgerKeyContractData({
-      contract: Address.fromString(id).toScAddress(),
-      key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Session"), xdr.ScVal.scvU32(n)]),
-      durability: xdr.ContractDataDurability.persistent,
-    }),
-  );
 
 /** Rows 1–12: Classical → Armed → Hybrid → PostQuantum. */
 async function ceremony() {
@@ -192,14 +187,7 @@ async function guardians() {
   const r = await s.acct.recoveryInitiate(rescued, approve);
   s.ok("14a", "guardians start a second recovery", r);
   const early = { func: invocation(s.acct.id, "recovery_execute", []), auth: [] };
-  const recoveryKey = xdr.LedgerKey.contractData(
-    new xdr.LedgerKeyContractData({
-      contract: Address.fromString(s.acct.id).toScAddress(),
-      key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Recovery")]),
-      durability: xdr.ContractDataDurability.persistent,
-    }),
-  );
-  await s.fails("14b", "executing before the delay has passed", "RecoveryNotReady", early, { keys: [recoveryKey] });
+  await s.fails("14b", "executing before the delay has passed", "RecoveryNotReady", early, { keys: [recoveryKey(s.acct.id)] });
   const pending = await s.acct.view<{ execute_after: number }>("recovery");
   await waitForLedger(pending.execute_after);
   s.ok("14", "anyone executes it after the delay", await s.acct.recoveryExecute());
@@ -210,20 +198,7 @@ async function guardians() {
 /** Rows 15–17: a SIMULATION canary, whose key is public on purpose. */
 async function canaryTrip() {
   const s = await Story.start();
-  const demoKey = Keypair.fromRawEd25519Seed(hash(utf8(DEMO_STRING)));
-  const op = Operation.createCustomContract({
-    address: Address.fromString(s.payer.publicKey()),
-    wasmHash: Buffer.from(d.wasm.canary, "hex"),
-    constructorArgs: specs.canary.funcArgsToScVals("__constructor", {
-      target_pk: demoKey.rawPublicKey(),
-      label: "SIMULATION",
-      nums_msg: utf8(DEMO_STRING),
-      bounty_token: token,
-    }),
-  });
-  if (op.body.type !== "invokeHostFunction") throw new Error("unreachable");
-  const created = await s.qs.submitter.submit({ func: op.body.invokeHostFunctionOp.hostFunction, auth: [] });
-  const canary = s.qs.canary(scValToNative(created.value!));
+  const { canary } = await deploySimulationCanary(s.qs, d.wasm.canary, token);
   contracts.demo_canary_SIMULATION = canary.id;
   await canary.fund(s.payer.publicKey(), 10n * XLM, s.payer);
   await s.deployArmed({ canaries: [d.canary_ed25519, canary.id] });
@@ -231,7 +206,7 @@ async function canaryTrip() {
 
   const claimant = Keypair.random().publicKey();
   const finder = s.payer.publicKey();
-  const sig = demoKey.sign(await canary.messageFor(finder));
+  const sig = demoKey().sign(await canary.messageFor(finder));
   const copied = { func: invocation(canary.id, "trip", specs.canary.funcArgsToScVals("trip", { claimant, sig })), auth: [] };
   await s.fails("17", "front-runner submits a copied canary signature", "InvalidSignature", copied, { names: CANARY_ERRORS, touches: [canary.id] });
   s.ok("15b", "SIMULATION canary trips and pays its bounty", await canary.trip(finder, sig));

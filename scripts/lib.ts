@@ -1,14 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { Contract, Keypair, Networks, SorobanDataBuilder, TransactionBuilder, rpc, xdr } from "@stellar/stellar-sdk";
-import {
-  type AuthorizedCall,
-  QuantaSwitch,
-  buildTx,
-  parseError,
-  sendAndWait,
-  toHex,
-  txFailure,
-} from "../packages/sdk/src/index.ts";
+import { Keypair, Networks, rpc } from "@stellar/stellar-sdk";
+import { QuantaSwitch } from "../packages/sdk/src/index.ts";
 
 export const RPC_URL = process.env.RPC_URL ?? "https://soroban-testnet.stellar.org";
 export const PASSPHRASE = Networks.TESTNET;
@@ -55,58 +47,3 @@ export async function waitForLedger(seq: number): Promise<void> {
 }
 
 export const explorer = (hash: string) => `https://stellar.expert/explorer/testnet/tx/${hash}`;
-
-/** Ledger keys for a contract's instance and code. */
-async function contractKeys(id: string): Promise<xdr.LedgerKey[]> {
-  const instance = new Contract(id).getFootprint();
-  const { entries } = await server.getLedgerEntries(instance);
-  const data = entries[0]?.val;
-  if (data?.type !== "contractData" || data.contractData.val.type !== "scvContractInstance") return [instance];
-  const exe = data.contractData.val.instance.executable;
-  if (exe.type !== "contractExecutableWasm") return [instance];
-  return [instance, xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: exe.wasmHash }))];
-}
-
-/**
- * Lands a call that must fail. A normal client stops at simulation, so this
- * sends it anyway, with enough resources that the *contract* rejects it and not
- * the resource meter. Throws if the call would succeed or fails differently.
- */
-export async function landFailure(
-  payer: Keypair,
-  call: AuthorizedCall,
-  expected: string,
-  names: Map<number, string>,
-  touches: string[],
-  extraKeys: xdr.LedgerKey[] = [],
-): Promise<{ hash: string; error: string }> {
-  const source = await server.getAccount(payer.publicKey());
-  const raw = buildTx(source, PASSPHRASE, call);
-  const sim = await server.simulateTransaction(raw, undefined, call.auth.length ? "enforce" : undefined);
-  if (!rpc.Api.isSimulationError(sim)) throw new Error(`expected ${expected}, but the call succeeds`);
-  const simulated = parseError(sim.error, sim.events, names);
-  if (simulated.code !== expected) throw new Error(`expected ${expected}, got ${simulated.code}: ${simulated.detail}`);
-
-  const base = call.recorded ? new SorobanDataBuilder(call.recorded.toXdr("base64")) : new SorobanDataBuilder();
-  const readWrite = base.getReadWrite();
-  const seen = new Set([...readWrite, ...base.getReadOnly()].map((k) => k.toXdr("base64")));
-  const extra = [...(await Promise.all(touches.map(contractKeys))).flat(), ...extraKeys].filter((k) => {
-    const id = k.toXdr("base64");
-    return !seen.has(id) && seen.add(id);
-  });
-  const data = base
-    .setReadOnly([...base.getReadOnly(), ...extra])
-    .setResources(60_000_000, 150_000, 50_000)
-    .setResourceFee(20_000_000n)
-    .build();
-  const tx = TransactionBuilder.cloneFrom(raw, { fee: "20001000", networkPassphrase: PASSPHRASE })
-    .setSorobanData(data)
-    .build();
-  tx.sign(payer);
-  const res = await sendAndWait(server, tx);
-  const hash = toHex(tx.hash());
-  if (res.status !== "FAILED") throw new Error(`${hash}: expected ${expected}, but it succeeded on chain`);
-  const landed = txFailure(res, tx, names);
-  if (landed.code !== expected) throw new Error(`${hash}: expected ${expected} on chain, got ${landed.code}: ${landed.detail}`);
-  return { hash, error: expected };
-}

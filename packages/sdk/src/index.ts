@@ -6,3 +6,4 @@ export * from "./keys.ts";
 export * from "./wots.ts";
 export * from "./sponsored.ts";
 export * from "./state.ts";
+export * from "./rehearsal.ts";

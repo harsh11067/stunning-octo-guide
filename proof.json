@@ -1,42 +1,42 @@
 {
   "network": "testnet",
   "passphrase": "Test SDF Network ; September 2015",
-  "generated_at": "2026-12-23T04:36:49.153Z",
+  "generated_at": "2026-12-24T00:20:33.500Z",
   "contracts": {
     "factory": "CBGLUBI6UJHE74OBEB3PPS46Z44X7AJUJSA2EJNVTZQCP2YVNKA3DJL6",
     "canary_ed25519": "CCGU5SBDES6XP3AGTPAOSLBWLR6UUQSQJHFSKAEBXFJNFI7U3D524FDG",
-    "demo_canary_SIMULATION": "CC6DMBVKBHKYDAWUZEYZBJGOPT2SXKBN5UWEKAUAU6IU4IIUXW6RDC6Y",
-    "example_account": "CC6BUVGEQVILUKZQA46DRRV7GL6OUQTMCWBYHACSWQPAKWPZIFJ6NTHH"
+    "example_account": "CCZXQO3GT2IMEUHIG6MOMDGJ32ZEDBX7WWYTGO74EMGMKXQJ2OOJ24DJ",
+    "demo_canary_SIMULATION": "CC73R6QDDBPRPVU74LVDG6N56RPK4V7GHOOZFHYFHJ3RUDZIDWAPFDRE"
   },
   "rows": [
     {
       "id": "1",
       "name": "deploy via factory at the predicted address",
       "expect": "ok",
-      "tx": "b98f4ceab65bfe49dc80fb5d71a20607374d1ba088cf1f05505a8678bb674e5b",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/b98f4ceab65bfe49dc80fb5d71a20607374d1ba088cf1f05505a8678bb674e5b",
+      "tx": "0354d227efb44b71174ef177edf2842a3a2d998bdb592fe397a240233a0aee2c",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/0354d227efb44b71174ef177edf2842a3a2d998bdb592fe397a240233a0aee2c",
       "cpu": 1872277,
-      "fee_stroops": "1017676",
+      "fee_stroops": "867176",
       "tx_bytes": 592
     },
     {
       "id": "2",
       "name": "Classical: Ed25519 spends 10 XLM",
       "expect": "ok",
-      "tx": "3132dd4ef9e0a8e0347e4266d0e551f650b1142f72fb2998011f2c46c3a0c838",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/3132dd4ef9e0a8e0347e4266d0e551f650b1142f72fb2998011f2c46c3a0c838",
+      "tx": "2b888d09963361e3146072c5d20d6abf1f330d695b66a06a4bcf3e7309a2816c",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/2b888d09963361e3146072c5d20d6abf1f330d695b66a06a4bcf3e7309a2816c",
       "cpu": 1867248,
-      "fee_stroops": "10004",
+      "fee_stroops": "10000",
       "tx_bytes": 1024
     },
     {
       "id": "3",
       "name": "ARM: commit ML-DSA-65 key with proof of possession, canary, sunset 2030",
       "expect": "ok",
-      "tx": "549c1930dd59808299e8992d3d1485285ffc8bb2fa0f4c36b2d6cdad132d1dd4",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/549c1930dd59808299e8992d3d1485285ffc8bb2fa0f4c36b2d6cdad132d1dd4",
+      "tx": "86c56fcbe813ec8bb41784892a6bfdf16ec8be3bdb92e1806236b4030300c248",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/86c56fcbe813ec8bb41784892a6bfdf16ec8be3bdb92e1806236b4030300c248",
       "cpu": 6720405,
-      "fee_stroops": "1039367",
+      "fee_stroops": "890185",
       "tx_bytes": 12644
     },
     {
@@ -44,35 +44,35 @@
       "name": "Armed: forged Ed25519 tries to replace the PQ key",
       "expect": "fail",
       "error": "InsufficientSignature",
-      "tx": "2784968abab964d2e0da8fc78ecdfa1c7100a8e450ff817b6434534a9f0eae90",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/2784968abab964d2e0da8fc78ecdfa1c7100a8e450ff817b6434534a9f0eae90"
+      "tx": "c8ce5c8e14f8ab005326894d3293296cc4b7b9cfc0adc53198f099ffcf242085",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/c8ce5c8e14f8ab005326894d3293296cc4b7b9cfc0adc53198f099ffcf242085"
     },
     {
       "id": "5",
       "name": "Armed: Ed25519 spends above its allowance",
       "expect": "fail",
       "error": "AllowanceExceeded",
-      "tx": "db70761bcc5e9ba9690360188685101d2cf14fe7d7cec8f5d7a1996b8fa27170",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/db70761bcc5e9ba9690360188685101d2cf14fe7d7cec8f5d7a1996b8fa27170"
+      "tx": "872b5646851c3f5ecb26b1372dbad64657023cde34ce08d4d247425f42b1a420",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/872b5646851c3f5ecb26b1372dbad64657023cde34ce08d4d247425f42b1a420"
     },
     {
       "id": "6",
       "name": "session key spends 5 XLM within its cap",
       "expect": "ok",
-      "tx": "d133e55bf1abfb2a4062662e7716c60a9a284c38c6ed7c014353eb276d8e251c",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/d133e55bf1abfb2a4062662e7716c60a9a284c38c6ed7c014353eb276d8e251c",
+      "tx": "8e1b72d8a403f4acf5eaa3f732ab605898ccc7e93dc4f982fc04b8fb2b2ebca2",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/8e1b72d8a403f4acf5eaa3f732ab605898ccc7e93dc4f982fc04b8fb2b2ebca2",
       "cpu": 2665073,
-      "fee_stroops": "12110",
+      "fee_stroops": "12106",
       "tx_bytes": 1220
     },
     {
       "id": "6a",
       "name": "add a session key capped at 5 XLM per hour",
       "expect": "ok",
-      "tx": "46a065a342c164368f026a45a22887fe214e41731f06a8643f10b1598b4f9ab0",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/46a065a342c164368f026a45a22887fe214e41731f06a8643f10b1598b4f9ab0",
+      "tx": "1fd2acf0a788a4f1dca65de30d4b6c52015a63ebd50047abc6b167fed4c6afe8",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/1fd2acf0a788a4f1dca65de30d4b6c52015a63ebd50047abc6b167fed4c6afe8",
       "cpu": 6266973,
-      "fee_stroops": "1074110",
+      "fee_stroops": "917772",
       "tx_bytes": 6676
     },
     {
@@ -80,17 +80,17 @@
       "name": "session key exceeds its cap",
       "expect": "fail",
       "error": "SessionCapExceeded",
-      "tx": "fb80453f0528034a3a10bed4ae84648535c8fb8eb9b9443acd8d1326c2126221",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/fb80453f0528034a3a10bed4ae84648535c8fb8eb9b9443acd8d1326c2126221"
+      "tx": "7b88215f56a4373564a8fe18156fe2bccb6616693ccf1ba5098f44edefe5aa8b",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/7b88215f56a4373564a8fe18156fe2bccb6616693ccf1ba5098f44edefe5aa8b"
     },
     {
       "id": "8",
       "name": "begin migration with Ed25519 + ML-DSA → Hybrid",
       "expect": "ok",
-      "tx": "7d162f1a12e0d02e065d8551f22c4bed7d01d8c711a82217c2cc3ed5203760af",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/7d162f1a12e0d02e065d8551f22c4bed7d01d8c711a82217c2cc3ed5203760af",
+      "tx": "a27de923cd1da32b7b53051f039a52b50202b87b0c73434ed05cea733ee34bfb",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/a27de923cd1da32b7b53051f039a52b50202b87b0c73434ed05cea733ee34bfb",
       "cpu": 6021926,
-      "fee_stroops": "28053",
+      "fee_stroops": "26882",
       "tx_bytes": 6028
     },
     {
@@ -98,27 +98,27 @@
       "name": "Hybrid: Ed25519 alone tries to spend",
       "expect": "fail",
       "error": "InsufficientSignature",
-      "tx": "9325dc4a6a11872c56e58811f31fb7b1e936f7954830e374b03dd29cda2a7dc9",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/9325dc4a6a11872c56e58811f31fb7b1e936f7954830e374b03dd29cda2a7dc9"
+      "tx": "025fe896b3ec6b24c044cdfe628e0c9304aa03aaad68bf14caae851c19a6af2d",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/025fe896b3ec6b24c044cdfe628e0c9304aa03aaad68bf14caae851c19a6af2d"
     },
     {
       "id": "9b",
       "name": "Hybrid: Ed25519 + ML-DSA spend",
       "expect": "ok",
-      "tx": "bb8aea72b72bea3f0ea4046e5dc1b8875175d9b18a1302c7dd683f0b0aa76653",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/bb8aea72b72bea3f0ea4046e5dc1b8875175d9b18a1302c7dd683f0b0aa76653",
+      "tx": "407c95d81e31dc4cad60c44eb8a6151082304bdb4443e5630228c040e692bc86",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/407c95d81e31dc4cad60c44eb8a6151082304bdb4443e5630228c040e692bc86",
       "cpu": 4908066,
-      "fee_stroops": "22495",
+      "fee_stroops": "22491",
       "tx_bytes": 6336
     },
     {
       "id": "10",
       "name": "finalize → PostQuantum, Ed25519 key deleted on chain",
       "expect": "ok",
-      "tx": "abe740e3739fa92b6ff02a77fef6dbb642e0aac9e6ed7d3a43fd23dbcb0636e2",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/abe740e3739fa92b6ff02a77fef6dbb642e0aac9e6ed7d3a43fd23dbcb0636e2",
+      "tx": "8611b091d73f0a81e72fe2c60effcf7d06cbf98a259eebad36d2e55fb7a0be67",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/8611b091d73f0a81e72fe2c60effcf7d06cbf98a259eebad36d2e55fb7a0be67",
       "cpu": 6012605,
-      "fee_stroops": "20131",
+      "fee_stroops": "20127",
       "tx_bytes": 6036
     },
     {
@@ -126,53 +126,53 @@
       "name": "the old Ed25519 key signs a fresh transfer",
       "expect": "fail",
       "error": "NoClassicalKey",
-      "tx": "4641d3ed7fe57c4ce00030a2fe9275ea9e21a59e2a7839970e772fa3085af494",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/4641d3ed7fe57c4ce00030a2fe9275ea9e21a59e2a7839970e772fa3085af494"
+      "tx": "99f9c8d41580a555b53ff8622d87384ee5e3fd3b0c1ad4c953c0c6acaa07e946",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/99f9c8d41580a555b53ff8622d87384ee5e3fd3b0c1ad4c953c0c6acaa07e946"
     },
     {
       "id": "12",
       "name": "replay of that exact signed authorization",
       "expect": "fail",
       "error": "NonceUsed",
-      "tx": "c60744381df4aabc16f6d10d43048075befa4be6a15b9408dd36aa9ef25549b4",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/c60744381df4aabc16f6d10d43048075befa4be6a15b9408dd36aa9ef25549b4"
+      "tx": "b23243fd71058ac347e9b00117c70925ca50ad753577d61bd100f0de5bebd46c",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/b23243fd71058ac347e9b00117c70925ca50ad753577d61bd100f0de5bebd46c"
     },
     {
       "id": "12a",
       "name": "PostQuantum: ML-DSA-65 spends 1 XLM",
       "expect": "ok",
-      "tx": "ca27b3a1388b5c170ac206ae00ebce260c0f4a6be25d5740425a75a8b84da258",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/ca27b3a1388b5c170ac206ae00ebce260c0f4a6be25d5740425a75a8b84da258",
+      "tx": "dd4e9d729d4cb541f7907f9e1f5cbeb9aec5e80ebd129ccc9a72a7fbf93b29c0",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/dd4e9d729d4cb541f7907f9e1f5cbeb9aec5e80ebd129ccc9a72a7fbf93b29c0",
       "cpu": 4094901,
-      "fee_stroops": "22085",
+      "fee_stroops": "22081",
       "tx_bytes": 6260
     },
     {
       "id": "13a",
       "name": "2 of 2 post-quantum guardians start a recovery",
       "expect": "ok",
-      "tx": "b6eae70116bdd5f5a99e005607fe999e56c04aec68e90878fee8aa39c062d383",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/b6eae70116bdd5f5a99e005607fe999e56c04aec68e90878fee8aa39c062d383",
-      "cpu": 13309988,
-      "fee_stroops": "812310",
+      "tx": "7ad91b27f671bee00b3a29295f11f1204865aff3fce80c0b8cfd819c5cc4a4e6",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/7ad91b27f671bee00b3a29295f11f1204865aff3fce80c0b8cfd819c5cc4a4e6",
+      "cpu": 13308948,
+      "fee_stroops": "702635",
       "tx_bytes": 28148
     },
     {
       "id": "13b",
       "name": "the owner vetoes it",
       "expect": "ok",
-      "tx": "1c553a5cb45419a458b38047bf1ce0318e4ada8aaf9d94edcc30fe1ebf2b2873",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/1c553a5cb45419a458b38047bf1ce0318e4ada8aaf9d94edcc30fe1ebf2b2873",
+      "tx": "af05aa35663c65739407047bd3e84c1ac4d07d3fbcd03dcc5cc6828f7b9bd6ac",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/af05aa35663c65739407047bd3e84c1ac4d07d3fbcd03dcc5cc6828f7b9bd6ac",
       "cpu": 6084407,
-      "fee_stroops": "21617",
+      "fee_stroops": "21613",
       "tx_bytes": 6100
     },
     {
       "id": "14",
       "name": "anyone executes it after the delay",
       "expect": "ok",
-      "tx": "6c98c2d07c98b66461b8dbfffc9fc804eb5713e5ca357bf87d9f84e1a0b2d2af",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/6c98c2d07c98b66461b8dbfffc9fc804eb5713e5ca357bf87d9f84e1a0b2d2af",
+      "tx": "e8573a7a058258c90f5282e16bd59169bb1b6e71e7f983fce1962ff96f416bf2",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/e8573a7a058258c90f5282e16bd59169bb1b6e71e7f983fce1962ff96f416bf2",
       "cpu": 1513929,
       "fee_stroops": "5720",
       "tx_bytes": 508
@@ -181,10 +181,10 @@
       "id": "14a",
       "name": "guardians start a second recovery",
       "expect": "ok",
-      "tx": "15b7ab0c0970ee51c92fa996e5d76c212690b891cb64567f7761cdab0e270c11",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/15b7ab0c0970ee51c92fa996e5d76c212690b891cb64567f7761cdab0e270c11",
-      "cpu": 13309988,
-      "fee_stroops": "812310",
+      "tx": "4027ed743e18ed9fcd53290b75a1c28ff6bf1016852b3d8095e78fd2c367b411",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/4027ed743e18ed9fcd53290b75a1c28ff6bf1016852b3d8095e78fd2c367b411",
+      "cpu": 13308948,
+      "fee_stroops": "702635",
       "tx_bytes": 28148
     },
     {
@@ -192,47 +192,47 @@
       "name": "executing before the delay has passed",
       "expect": "fail",
       "error": "RecoveryNotReady",
-      "tx": "f82a918807021d3dd237ba31342a312a362c09bb3976449c1c826348ae303a73",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/f82a918807021d3dd237ba31342a312a362c09bb3976449c1c826348ae303a73"
+      "tx": "beb78c82845d85a4b3145cf05e5ca27df7428e7b3b7d599ba85ae2de588a66e5",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/beb78c82845d85a4b3145cf05e5ca27df7428e7b3b7d599ba85ae2de588a66e5"
     },
     {
       "id": "14c",
       "name": "the recovered key spends",
       "expect": "ok",
-      "tx": "d7dbde7afb7086ebc35e2b5155de06c3e189b77801d4a1a7a06365c81920eaaa",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/d7dbde7afb7086ebc35e2b5155de06c3e189b77801d4a1a7a06365c81920eaaa",
+      "tx": "a0160c3321d8f3d1b9f99983e2edc3ab73590550358fa3c39ea488dafda43cc8",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/a0160c3321d8f3d1b9f99983e2edc3ab73590550358fa3c39ea488dafda43cc8",
       "cpu": 4082677,
-      "fee_stroops": "22081",
+      "fee_stroops": "22077",
       "tx_bytes": 6260
     },
     {
       "id": "15",
       "name": "sync_canaries (permissionless) → LOCKDOWN",
       "expect": "ok",
-      "tx": "cb6472b58f3b31a409c7118c2710365643bddf6489da9babe762a08ecf157c02",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/cb6472b58f3b31a409c7118c2710365643bddf6489da9babe762a08ecf157c02",
+      "tx": "7d8e131f83dcc291fa9461b33244158992324357895daceaf414d1e4eec061e6",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/7d8e131f83dcc291fa9461b33244158992324357895daceaf414d1e4eec061e6",
       "cpu": 1924288,
-      "fee_stroops": "106286",
+      "fee_stroops": "91119",
       "tx_bytes": 484
     },
     {
       "id": "15a",
       "name": "Armed: Ed25519 works while the canary is alive",
       "expect": "ok",
-      "tx": "bfe460c45305ab1ca94d708cc2f2a0903f9cdd0cfaafae774e825ed7f0946595",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/bfe460c45305ab1ca94d708cc2f2a0903f9cdd0cfaafae774e825ed7f0946595",
+      "tx": "4b164f3fd9d9954a2430b89474469ae7902ca84eecffd598f6baf32db63acafd",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/4b164f3fd9d9954a2430b89474469ae7902ca84eecffd598f6baf32db63acafd",
       "cpu": 3100041,
-      "fee_stroops": "12803",
+      "fee_stroops": "12799",
       "tx_bytes": 1156
     },
     {
       "id": "15b",
       "name": "SIMULATION canary trips and pays its bounty",
       "expect": "ok",
-      "tx": "41fbdf87e98a5c827741e05ae3d2c414e24a3de23e2e9c0d4a8a822a3db2ff70",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/41fbdf87e98a5c827741e05ae3d2c414e24a3de23e2e9c0d4a8a822a3db2ff70",
+      "tx": "b910c4324d17da24311342c905cccc845883cd7b9e072be5ec1ad432dc97ffe4",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/b910c4324d17da24311342c905cccc845883cd7b9e072be5ec1ad432dc97ffe4",
       "cpu": 1694983,
-      "fee_stroops": "110604",
+      "fee_stroops": "95437",
       "tx_bytes": 656
     },
     {
@@ -240,17 +240,17 @@
       "name": "Ed25519 spend after lockdown",
       "expect": "fail",
       "error": "LockedDown",
-      "tx": "94ec2bf1071c6dd42f4f17f906cef6e5b4ecb988fdc997762b90a0b216bb881e",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/94ec2bf1071c6dd42f4f17f906cef6e5b4ecb988fdc997762b90a0b216bb881e"
+      "tx": "30210ea15f2793a1f0cbe1db94396ff0e136257855f7bfb0807a2882a90f68f4",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/30210ea15f2793a1f0cbe1db94396ff0e136257855f7bfb0807a2882a90f68f4"
     },
     {
       "id": "16b",
       "name": "ML-DSA still controls the account",
       "expect": "ok",
-      "tx": "582b8ba8435359b8fed00fa65f538abcc6d8ce71cfb174ec1a3f309173c77575",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/582b8ba8435359b8fed00fa65f538abcc6d8ce71cfb174ec1a3f309173c77575",
+      "tx": "6f8156303b08119edee1ee4d28726ffc48758b4056a69116036a311f47ee10cd",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/6f8156303b08119edee1ee4d28726ffc48758b4056a69116036a311f47ee10cd",
       "cpu": 4110656,
-      "fee_stroops": "22090",
+      "fee_stroops": "22086",
       "tx_bytes": 6260
     },
     {
@@ -258,25 +258,25 @@
       "name": "front-runner submits a copied canary signature",
       "expect": "fail",
       "error": "InvalidSignature",
-      "tx": "084f58de912013d0f343ede36caf718787312f28b899e138e5a40c576a2c0260",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/084f58de912013d0f343ede36caf718787312f28b899e138e5a40c576a2c0260"
+      "tx": "8594f6977b473923421a500eefa851c225fa903a9f18489e9556dd7d26d1f947",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/8594f6977b473923421a500eefa851c225fa903a9f18489e9556dd7d26d1f947"
     },
     {
       "id": "18",
       "name": "the same sheet is used a second time",
       "expect": "fail",
       "error": "BreakGlassInvalid",
-      "tx": "bf94911dd4cdbfa473fdcb11b3d127fdb9263e4ef42db6b0c03b4a672a6f8888",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/bf94911dd4cdbfa473fdcb11b3d127fdb9263e4ef42db6b0c03b4a672a6f8888"
+      "tx": "c759d08278b9c356c5966168711fd594e4062b8ec4cdb7160f9e6047102c6906",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/c759d08278b9c356c5966168711fd594e4062b8ec4cdb7160f9e6047102c6906"
     },
     {
       "id": "18a",
       "name": "break-glass: WOTS signature installs a new PQ key and sheet",
       "expect": "ok",
-      "tx": "c59ea831a233180373b4067581ba18164bd5400a3913a918abbe90592e0f5692",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/c59ea831a233180373b4067581ba18164bd5400a3913a918abbe90592e0f5692",
-      "cpu": 12946204,
-      "fee_stroops": "58306",
+      "tx": "ba01cf270b88e3ac20945022659280c93f9400c7cf9a8506f51edfa8c2c14372",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/ba01cf270b88e3ac20945022659280c93f9400c7cf9a8506f51edfa8c2c14372",
+      "cpu": 13523014,
+      "fee_stroops": "56297",
       "tx_bytes": 13944
     }
   ]

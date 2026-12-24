@@ -31,14 +31,17 @@ interface RawConfig {
 /** RPC accepts at most 200 keys per request. */
 const BATCH = 200;
 
-export const recoveryKey = (id: string): xdr.LedgerKey =>
+const persistent = (id: string, key: xdr.ScVal[]): xdr.LedgerKey =>
   xdr.LedgerKey.contractData(
     new xdr.LedgerKeyContractData({
       contract: Address.fromString(id).toScAddress(),
-      key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Recovery")]),
+      key: xdr.ScVal.scvVec(key),
       durability: xdr.ContractDataDurability.persistent,
     }),
   );
+/** Where an account keeps its pending recovery, and each of its sessions. */
+export const recoveryKey = (id: string): xdr.LedgerKey => persistent(id, [xdr.ScVal.scvSymbol("Recovery")]);
+export const sessionKey = (id: string, n: number): xdr.LedgerKey => persistent(id, [xdr.ScVal.scvSymbol("Session"), xdr.ScVal.scvU32(n)]);
 
 /** Reads accounts straight from ledger entries. Ids without a config are left out. */
 export async function readAccounts(server: rpc.Server, ids: string[]): Promise<AccountState[]> {
