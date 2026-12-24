@@ -32,7 +32,7 @@ const app = sponsorApp({
   passphrase,
   submitter: new FeeAccount(server, passphrase, key, { strict: true, maxFee: BigInt(env.MAX_FEE ?? 20_000_000) }),
   policy: new Policy({
-    allow: [deployments.factory, deployments.canary_ed25519, deployments.native_token, ...(env.ALLOW_CONTRACTS?.split(",") ?? [])],
+    allow: [deployments.factory, deployments.canary_ed25519, deployments.canary_p256, deployments.native_token, ...(env.ALLOW_CONTRACTS?.split(",") ?? [])],
     isAccount,
     dailyBudget: BigInt(env.DAILY_BUDGET ?? 200_000_000),
     requestsPerMinute: Number(env.REQUESTS_PER_MINUTE ?? 30),

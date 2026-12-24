@@ -9,15 +9,32 @@ export const server = new rpc.Server(RPC_URL);
 
 const DEPLOYMENTS = new URL("../deployments.json", import.meta.url);
 
+/** Where the code of each deployed contract is built. */
+export const WASM = {
+  account: "target/wasm/quanta_account.wasm",
+  canary: "target/wasm/quantum_canary.wasm",
+  factory: "target/wasm/quanta_factory.wasm",
+  mldsa_verifier: "target/wasm/mldsa_verifier.wasm",
+  canary_policy: "target/wasm/canary_policy.wasm",
+  oz_account: "contracts/tests/fixtures/oz_account.wasm",
+  oz_ed25519_verifier: "contracts/tests/fixtures/oz_ed25519_verifier.wasm",
+} as const;
+export type Wasm = keyof typeof WASM;
+
 export interface Deployments {
   network: "testnet";
   deployed_at: string;
   factory: string;
   canary_ed25519: string;
+  canary_p256: string;
   native_token: string;
-  canary_target_pk: string;
-  canary_nums_message: string;
-  wasm: { account: string; canary: string; factory: string };
+  /** Adapters for OpenZeppelin accounts. */
+  mldsa_verifier: string;
+  canary_policy: string;
+  /** OpenZeppelin's own Ed25519 verifier, unchanged. */
+  oz_ed25519_verifier: string;
+  /** SHA-256 of each contract's code. */
+  wasm: Record<Wasm, string>;
 }
 
 export function loadDeployments(): Deployments {

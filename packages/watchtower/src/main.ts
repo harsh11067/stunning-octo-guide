@@ -22,7 +22,7 @@ if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) sinks.push(telegram(env.TELE
 const store = new SqliteStore(env.WATCHTOWER_DB ?? "watchtower.sqlite");
 for (const id of env.WATCH_ACCOUNTS?.split(",") ?? []) store.addAccount(id.trim());
 const tower = new Watchtower(new RpcChain(qs, payer, deployments.factory), store, sinks, {
-  trustedCanaries: [deployments.canary_ed25519],
+  trustedCanaries: [deployments.canary_ed25519, deployments.canary_p256],
 });
 
 const once = process.argv.includes("--once");

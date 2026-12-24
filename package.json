@@ -40,6 +40,7 @@
     "radar": "tsx --env-file-if-exists=.env packages/radar/src/main.ts",
     "quanta": "tsx packages/cli/src/main.ts",
     "verify": "tsx scripts/verify.ts",
+    "exposure:index": "cargo run --release -p exposure-index",
     "docs:render": "tsx scripts/render-docs.ts",
     "app": "npm run dev -w app",
     "app:build": "npm run build -w app",

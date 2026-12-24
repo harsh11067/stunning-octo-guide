@@ -1,58 +1,42 @@
-/** Deploys the canary and the factory to testnet, and writes deployments.json. */
+/** Deploys every shared contract to testnet, and writes deployments.json. */
 import { readFileSync } from "node:fs";
-import { Address, Asset, Operation, scValToNative, type xdr } from "@stellar/stellar-sdk";
-import { type TxResult, specs, toHex, utf8 } from "../packages/sdk/src/index.ts";
-import { PASSPHRASE, XLM, explorer, freshClient, saveDeployments } from "./lib.ts";
-import { NUMS_MESSAGE, numsPoint } from "./nums.ts";
+import { Asset, Operation, scValToNative, type xdr } from "@stellar/stellar-sdk";
+import { NUMS_MESSAGE, P256_MESSAGE, type TxResult, createContract, numsPoint, p256Point, specs, toHex, utf8 } from "../packages/sdk/src/index.ts";
+import { PASSPHRASE, WASM, type Wasm, XLM, explorer, freshClient, saveDeployments } from "./lib.ts";
 
 const { qs, payer } = await freshClient();
 const native = Asset.native().contractId(PASSPHRASE);
 
-const run = async (what: string, op: xdr.Operation): Promise<TxResult> => {
-  const body = op.body;
-  if (body.type !== "invokeHostFunction") throw new Error("not a contract operation");
-  const r = await qs.submitter.submit({ func: body.invokeHostFunctionOp.hostFunction, auth: [] });
-  console.log(`${what.padEnd(16)} ${explorer(r.hash)}`);
+const report = (what: string, r: TxResult) => {
+  console.log(`${what.padEnd(28)} ${explorer(r.hash)}`);
   return r;
 };
-const upload = async (name: string): Promise<Uint8Array> => {
-  const wasm = readFileSync(new URL(`../target/wasm/${name}.wasm`, import.meta.url));
-  const r = await run(`upload ${name.split("_")[1]}`, Operation.uploadContractWasm({ wasm }));
-  return new Uint8Array(scValToNative(r.value!));
+const wasm = {} as Record<Wasm, Uint8Array>;
+for (const [name, path] of Object.entries(WASM) as [Wasm, string][]) {
+  const { body } = Operation.uploadContractWasm({ wasm: readFileSync(new URL(`../${path}`, import.meta.url)) });
+  if (body.type !== "invokeHostFunction") throw new Error("unreachable");
+  const r = report(`upload ${name}`, await qs.submitter.submit({ func: body.invokeHostFunctionOp.hostFunction, auth: [] }));
+  wasm[name] = new Uint8Array(scValToNative(r.value!));
+}
+const create = async (what: Wasm, args: xdr.ScVal[] = []): Promise<string> =>
+  scValToNative(report(`create ${what}`, await createContract(qs, wasm[what], args)).value!);
+const canary = async (curve: string, target: Uint8Array, message: string): Promise<string> => {
+  const args = { target_pk: target, label: `QuantaSwitch canary v1 (${curve})`, nums_msg: utf8(message), bounty_token: native };
+  const id = await create("canary", specs.canary.funcArgsToScVals("__constructor", args));
+  report(`fund the ${curve} canary`, await qs.canary(id).fund(payer.publicKey(), 4_000n * XLM, payer));
+  return id;
 };
-const create = async (name: string, wasmHash: Uint8Array, constructorArgs: xdr.ScVal[]): Promise<string> => {
-  const address = Address.fromString(payer.publicKey());
-  const r = await run(`create ${name}`, Operation.createCustomContract({ address, wasmHash, constructorArgs }));
-  return scValToNative(r.value!);
-};
-
-const account = await upload("quanta_account");
-const canary = await upload("quantum_canary");
-const factory = await upload("quanta_factory");
-
-const target = numsPoint();
-const canaryId = await create(
-  "canary",
-  canary,
-  specs.canary.funcArgsToScVals("__constructor", {
-    target_pk: target,
-    label: "QuantaSwitch canary v1 (Ed25519)",
-    nums_msg: utf8(NUMS_MESSAGE),
-    bounty_token: native,
-  }),
-);
-const factoryId = await create("factory", factory, specs.factory.funcArgsToScVals("__constructor", { account_wasm: account }));
-const funded = await qs.canary(canaryId).fund(payer.publicKey(), 5_000n * XLM, payer);
-console.log(`${"fund canary".padEnd(16)} ${explorer(funded.hash)}`);
 
 saveDeployments({
   network: "testnet",
   deployed_at: new Date().toISOString(),
-  factory: factoryId,
-  canary_ed25519: canaryId,
+  factory: await create("factory", specs.factory.funcArgsToScVals("__constructor", { account_wasm: wasm.account })),
+  canary_ed25519: await canary("Ed25519", numsPoint(), NUMS_MESSAGE),
+  canary_p256: await canary("P-256", p256Point(), P256_MESSAGE),
   native_token: native,
-  canary_target_pk: toHex(target),
-  canary_nums_message: NUMS_MESSAGE,
-  wasm: { account: toHex(account), canary: toHex(canary), factory: toHex(factory) },
+  mldsa_verifier: await create("mldsa_verifier"),
+  canary_policy: await create("canary_policy"),
+  oz_ed25519_verifier: await create("oz_ed25519_verifier"),
+  wasm: Object.fromEntries(Object.entries(wasm).map(([k, v]) => [k, toHex(v)])) as Record<Wasm, string>,
 });
-console.log(`factory  ${factoryId}\ncanary   ${canaryId}`);
+console.log("\nWrote deployments.json.");

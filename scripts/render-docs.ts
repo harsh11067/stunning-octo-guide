@@ -45,9 +45,14 @@ fill(
     "| Contract | ID |",
     "|---|---|",
     `| \`quanta-factory\` | ${c(d.factory)} |`,
-    `| \`quantum-canary\`, the **real** one: nobody knows its key | ${c(d.canary_ed25519)} |`,
+    `| \`quantum-canary\` on Ed25519, **real**: nobody knows its key | ${c(d.canary_ed25519)} |`,
+    `| \`quantum-canary\` on P-256, **real**: nobody knows its key | ${c(d.canary_p256)} |`,
+    `| \`mldsa-verifier\`, for OpenZeppelin accounts | ${c(d.mldsa_verifier)} |`,
+    `| \`canary-policy\`, for OpenZeppelin accounts | ${c(d.canary_policy)} |`,
     `| Example \`quanta-account\`, now PostQuantum | ${c(proof.contracts.example_account!)} |`,
+    `| Example OpenZeppelin account that uses both | ${c(proof.contracts.example_openzeppelin_account!)} |`,
     `| Demo canary, **SIMULATION**: its key is public | ${c(proof.contracts.demo_canary_SIMULATION!)} |`,
+    `| Demo canary on P-256, **SIMULATION**: its key is public | ${c(proof.contracts.demo_canary_p256_SIMULATION!)} |`,
   ].join("\n"),
 );
 

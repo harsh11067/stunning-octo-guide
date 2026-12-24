@@ -103,7 +103,7 @@ function breakGlassKey(phrase: string): WotsKey {
 const armParams = (pq: PqKey): ArmParams => ({
   pq: pq.ref,
   breakglass_root: newBreakGlass(),
-  canaries: [d.canary_ed25519],
+  canaries: [d.canary_ed25519, d.canary_p256],
   allowances: [{ token: d.native_token, per_period: 100_0000000n, period_ledgers: DAY }],
   guardians: { members: [], threshold: 0, delay_ledgers: 3 * DAY },
   min_hybrid_ledgers: 1,
@@ -253,12 +253,15 @@ async function main([cmd, a, b, c]: string[]) {
     }
     case "canary status": {
       const qs = QuantaSwitch.withFeeAccount(RPC_URL, Networks.TESTNET, Keypair.random());
-      const canary = qs.canary(d.canary_ed25519);
-      const [tripped, { bounty }] = await Promise.all([
-        canary.view<boolean>("is_tripped"),
-        canary.view<{ bounty: bigint }>("info"),
-      ]);
-      return console.log(`${d.canary_ed25519}\n${tripped ? "TRIPPED: Ed25519 is broken" : "alive"}, bounty ${fromStroops(bounty)} XLM`);
+      for (const [curve, id] of [["Ed25519", d.canary_ed25519], ["P-256", d.canary_p256]] as const) {
+        const canary = qs.canary(id);
+        const [tripped, { bounty }] = await Promise.all([
+          canary.view<boolean>("is_tripped"),
+          canary.view<{ bounty: bigint }>("info"),
+        ]);
+        console.log(`${id}  ${tripped ? `TRIPPED: ${curve} is broken` : `${curve} alive`}, bounty ${fromStroops(bounty)} XLM`);
+      }
+      return;
     }
     case "canary sync": {
       const { acct } = await open();

@@ -1,13 +1,12 @@
 /**
  * Checks this repository's claims against testnet, trusting nothing in it:
- * the canary key, the deployed code, and the outcome of every proof.json row.
+ * the canary keys, the deployed code, and the outcome of every proof.json row.
  */
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { Keypair } from "@stellar/stellar-sdk";
-import { QuantaSwitch, executableOf, toHex } from "../packages/sdk/src/index.ts";
-import { PASSPHRASE, RPC_URL, loadDeployments, server } from "./lib.ts";
-import { NUMS_MESSAGE, numsPoint } from "./nums.ts";
+import { NUMS_MESSAGE, P256_MESSAGE, QuantaSwitch, executableOf, numsPoint, p256Point, toHex } from "../packages/sdk/src/index.ts";
+import { PASSPHRASE, RPC_URL, WASM, type Wasm, loadDeployments, server } from "./lib.ts";
 
 const HORIZON = process.env.HORIZON_URL ?? "https://horizon-testnet.stellar.org";
 let failures = 0;
@@ -18,20 +17,32 @@ const check = (what: string, ok: boolean) => {
 
 const d = loadDeployments();
 const qs = QuantaSwitch.withFeeAccount(RPC_URL, PASSPHRASE, Keypair.random());
-const canary = qs.canary(d.canary_ed25519);
-const [info, tripped, canaryCode, factoryCode] = await Promise.all([
-  canary.view<{ target_pk: Uint8Array; nums_msg: Uint8Array }>("info"),
-  canary.view<boolean>("is_tripped"),
-  executableOf(server, d.canary_ed25519),
-  executableOf(server, d.factory),
-]);
-check("the canary's key is the RFC 9380 point of the published message", toHex(info.target_pk) === toHex(numsPoint()));
-check("the message stored on chain is the published one", new TextDecoder().decode(info.nums_msg) === NUMS_MESSAGE);
-check("the canary is alive", !tripped);
-check("the canary and factory run the code in deployments.json", canaryCode === d.wasm.canary && factoryCode === d.wasm.factory);
+for (const [curve, id, message, point] of [
+  ["Ed25519", d.canary_ed25519, NUMS_MESSAGE, numsPoint()],
+  ["P-256", d.canary_p256, P256_MESSAGE, p256Point()],
+] as const) {
+  const canary = qs.canary(id);
+  const [info, tripped] = await Promise.all([
+    canary.view<{ target_pk: Uint8Array; nums_msg: Uint8Array }>("info"),
+    canary.view<boolean>("is_tripped"),
+  ]);
+  check(`${curve} canary: its key is the RFC 9380 point of the published message`, toHex(info.target_pk) === toHex(point));
+  check(`${curve} canary: the message stored on chain is the published one`, new TextDecoder().decode(info.nums_msg) === message);
+  check(`${curve} canary: alive`, !tripped);
+}
+const running: [string, string, Wasm][] = [
+  ["factory", d.factory, "factory"],
+  ["Ed25519 canary", d.canary_ed25519, "canary"],
+  ["P-256 canary", d.canary_p256, "canary"],
+  ["ML-DSA verifier", d.mldsa_verifier, "mldsa_verifier"],
+  ["canary policy", d.canary_policy, "canary_policy"],
+  ["OpenZeppelin Ed25519 verifier", d.oz_ed25519_verifier, "oz_ed25519_verifier"],
+];
+const code = await Promise.all(running.map(([, id]) => executableOf(server, id)));
+running.forEach(([name, , wasm], i) => check(`the ${name} runs the code in deployments.json`, code[i] === d.wasm[wasm]));
 
-for (const [name, file] of [["account", "quanta_account"], ["canary", "quantum_canary"], ["factory", "quanta_factory"]] as const) {
-  const path = new URL(`../target/wasm/${file}.wasm`, import.meta.url);
+for (const [name, file] of Object.entries(WASM) as [Wasm, string][]) {
+  const path = new URL(`../${file}`, import.meta.url);
   if (!existsSync(path)) {
     console.log(`- ${name}: no local build to compare (npm run contracts:build)`);
     continue;
