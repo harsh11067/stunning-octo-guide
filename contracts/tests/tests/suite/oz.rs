@@ -11,11 +11,11 @@ use quanta_account::shared::{PqAlg, AUTH_CONTEXT};
 use quanta_tests::*;
 use soroban_sdk::{
     contract, contractimpl, contracttype,
-    testutils::Address as _,
+    testutils::{storage::Persistent as _, Address as _},
     token::{StellarAssetClient, TokenClient},
     vec,
     xdr::ToXdr,
-    Address, Bytes, BytesN, Env, IntoVal, Map, String, Val, Vec,
+    Address, Bytes, BytesN, Env, IntoVal, Map, String, Symbol, Val, Vec,
 };
 
 const OZ_ACCOUNT: &[u8] = include_bytes!("../../fixtures/oz_account.wasm");
@@ -243,6 +243,38 @@ fn the_policy_refuses_setups_that_can_never_sign_again() {
     env.mock_all_auths();
     let late = p.try_install(&good, &r, &oz.acct);
     assert_eq!(late, Err(Ok(CanaryPolicyError::CanaryNotAlive.into())));
+}
+
+#[test]
+fn the_policy_holds_up_to_four_canaries_and_verifiers_and_stays_live() {
+    let oz = Oz::new(1);
+    let env = &oz.w.env;
+    let p = CanaryPolicyClient::new(env, &oz.policy);
+    let r = rule(env, vec![env, oz.ed.clone(), oz.pq.clone()]);
+    let mut full = p.get_params(&0, &oz.acct);
+    while full.canaries.len() < 4 {
+        full.canaries.push_back(oz.w.canary.clone());
+    }
+    while full.pq_verifiers.len() < 4 {
+        full.pq_verifiers.push_back(oz.policy.clone());
+    }
+    env.mock_all_auths();
+    p.install(&full, &r, &oz.acct);
+
+    // An archived entry would block the account, so every use renews it.
+    const DAY: u32 = 17_280;
+    let key = (Symbol::new(env, "Params"), oz.acct.clone(), r.id);
+    let ttl = || env.as_contract(&oz.policy, || env.storage().persistent().get_ttl(&key));
+    assert_eq!(ttl(), 120 * DAY);
+    oz.w.advance(DAY);
+    let args = (oz.acct.clone(), oz.w.sink.clone(), 1i128).into_val(env);
+    let ctx = oz.w.ctx(&oz.w.token, "transfer", args);
+    let spend = || p.enforce(&ctx, &vec![env, oz.pq.clone()], &r, &oz.acct);
+    spend();
+    assert_eq!(ttl(), 119 * DAY);
+    oz.w.advance(90 * DAY);
+    spend();
+    assert_eq!(ttl(), 120 * DAY);
 }
 
 #[test]
