@@ -36,6 +36,7 @@ export default defineConfig(({ mode }) => {
     env.VITE_RPC_URL || "https://soroban-testnet.stellar.org",
     env.VITE_HORIZON_URL || "https://horizon-testnet.stellar.org",
     "https://friendbot.stellar.org",
+    "https://horizon.stellar.org", // the Radar can look an address up on Mainnet
   ].map((u) => new URL(u).origin);
   return {
     plugins: [react(), csp([...new Set(hosts)])],

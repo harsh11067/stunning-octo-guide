@@ -8,7 +8,7 @@ export const PHASES = [
 export const STEPS: [string, string][] = [
   ["Scan", "See what your G address exposes."],
   ["Genesis", "Create an ML-DSA-65 key with your passkey or a password. Print the recovery sheet."],
-  ["Arm", "One transaction deploys the account, commits the key hash and subscribes to the canary."],
+  ["Arm", "One transaction deploys the account, commits the key hash and subscribes to both canaries."],
   ["Move", "Transfer balances to the new contract account. Anything blocked is listed with a fix."],
   ["Live", "Keep spending as usual, inside your cap."],
   ["Switch", "Finish when you choose, or let the canary lock the old key out for you."],

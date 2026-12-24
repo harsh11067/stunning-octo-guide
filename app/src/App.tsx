@@ -5,39 +5,49 @@ import { SAMPLE } from "./story/strkey.ts";
 
 // Everything that needs the Stellar SDK loads on demand.
 const Console = lazy(() => import("./console/Console.tsx"));
-const Proof = lazy(() => import("./console/Proof.tsx"));
+const PAGES = {
+  radar: ["Radar", lazy(() => import("./pages/Radar.tsx"))],
+  canary: ["Canary", lazy(() => import("./pages/Canary.tsx"))],
+  recovery: ["Recovery", lazy(() => import("./pages/Recovery.tsx"))],
+  network: ["Network", lazy(() => import("./pages/Network.tsx"))],
+  learn: ["Learn", lazy(() => import("./pages/Learn.tsx"))],
+  build: ["Build", lazy(() => import("./pages/Build.tsx"))],
+  proof: ["Proof", lazy(() => import("./pages/Proof.tsx"))],
+} as const;
+const NotFound = lazy(() => import("./pages/NotFound.tsx"));
+const TITLE = document.title;
 
-const NAV: [string, Chapter, string][] = [
-  ["Address", "address", "address"],
-  ["Plan", "stellar", "plan"],
-  ["Phases", "phases", "phases"],
-  ["Canary", "canary", "canary"],
-  ["Limits", "limits", "limits"],
-  ["Ceremony", "ceremony", "ceremony"],
-];
-
-const usePage = () => {
-  const read = () => (location.hash === "#/account" ? "account" : location.hash === "#/proof" ? "proof" : "story");
-  const [page, setPage] = useState(read);
+interface Route {
+  page: string;
+  /** `#/radar/GABC…` has one. */
+  param?: string;
+}
+/** `#/name/param` is a page. Everything else belongs to the front page. */
+const readRoute = (): Route => {
+  const [, page = "", param] = /^#\/([^/]*)(?:\/(.*))?$/.exec(location.hash) ?? [];
+  return { page: page || "story", param: param ? decodeURIComponent(param) : undefined };
+};
+const useRoute = (): Route => {
+  const [route, setRoute] = useState(readRoute);
   useEffect(() => {
-    const on = () => setPage(read());
+    const on = () => setRoute(readRoute());
     addEventListener("hashchange", on);
     return () => removeEventListener("hashchange", on);
   }, []);
-  return page;
+  return route;
 };
 
 /** Where the camera should be: a chapter, and how far into it (0 to 1). */
 export type Look = (chapter: Chapter, part?: number) => void;
 
 export function App() {
-  const page = usePage();
+  const { page, param } = useRoute();
+  const [menu, setMenu] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const scene = useRef<SceneHandle | null>(null);
   const storyAt = useRef(0);
-  const [chapter, setChapter] = useState<Chapter>("hero");
   const [phase, setPhase] = useState(0);
   const [step, setStep] = useState(0);
   const [load, setLoad] = useState(0);
@@ -50,7 +60,7 @@ export function App() {
       root: root.current!,
       scroller: scroller.current!,
       sample: SAMPLE,
-      onChapter: (c) => alive && setChapter(c),
+      onChapter: () => {},
       onPhase: (i) => alive && setPhase(i),
       onStep: (i) => alive && setStep(i),
       onProgress: (p) => alive && setLoad(Math.round(p * 100)),
@@ -88,6 +98,25 @@ export function App() {
     return () => void (box.scrollTop = storyAt.current);
   }, [page === "story"]);
 
+  const known = Object.hasOwn(PAGES, page) ? PAGES[page as keyof typeof PAGES] : undefined;
+  useEffect(() => {
+    setMenu(false);
+    const name = known?.[0] ?? (page === "account" ? "My account" : page === "story" ? "" : "Not found");
+    document.title = name ? `${name} · QuantaSwitch` : TITLE;
+  }, [page]);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    addEventListener("keydown", close);
+    return () => removeEventListener("keydown", close);
+  }, [menu]);
+  // A link such as /#canary opens the front page at that chapter.
+  useEffect(() => {
+    const id = /^#([a-z]+)$/.exec(location.hash)?.[1];
+    const el = id && scroller.current?.querySelector<HTMLElement>(`#${id}`);
+    if (el) scroller.current!.scrollTo({ top: id === "top" ? 0 : el.offsetTop + 1, behavior: "instant" });
+  }, []);
+
   const goTo = (id: string) => (e: React.MouseEvent) => {
     e.preventDefault();
     if (page !== "story") {
@@ -103,6 +132,7 @@ export function App() {
   };
 
   const story = page === "story";
+  const Page = known?.[1] ?? NotFound;
   return (
     <div ref={root} className={status === "flat" ? "root flat" : "root"}>
       <canvas ref={canvas} className="scene" aria-hidden="true" />
@@ -117,7 +147,7 @@ export function App() {
             </main>
           }
         >
-          {page === "account" ? <Console look={look} scene={scene} ready={status !== "loading"} /> : <Proof look={look} ready={status !== "loading"} />}
+          {page === "account" ? <Console look={look} scene={scene} ready={status !== "loading"} /> : <Page key={page} look={look} scene={scene} ready={status !== "loading"} param={param} />}
         </Suspense>
       )}
       <header className="top">
@@ -127,14 +157,12 @@ export function App() {
           </svg>
           QuantaSwitch
         </a>
-        <nav className="nav" aria-label="Main">
-          {NAV.map(([name, ch, id]) => (
-            <a key={id} href={`#${id}`} onClick={goTo(id)} aria-current={story && chapter === ch}>
-              {name}
-            </a>
+        <button type="button" className="menu" aria-expanded={menu} aria-controls="nav" onClick={() => setMenu(!menu)}>{menu ? "Close" : "Menu"}</button>
+        <nav id="nav" className={menu ? "nav open" : "nav"} aria-label="Main" onClick={() => setMenu(false)}>
+          {Object.entries(PAGES).map(([id, [name]]) => (
+            <a key={id} href={`#/${id}`} aria-current={page === id ? "page" : undefined}>{name}</a>
           ))}
-          <a href="#/proof" aria-current={page === "proof"}>Proof</a>
-          <a href="#/account" className="cta" aria-current={page === "account"}>My account</a>
+          <a href="#/account" className="cta" aria-current={page === "account" ? "page" : undefined}>My account</a>
         </nav>
       </header>
       {status === "loading" && story && (

@@ -143,7 +143,7 @@ export function ArmStep() {
         </div>
         <label className="check">
           <input type="checkbox" checked={rehearsal} onChange={(e) => setRehearsal(e.target.checked)} />
-          <span>Add a rehearsal canary<br /><span className="small">A second canary, marked SIMULATION, whose key is public. It lets you rehearse Q-Day on this account.</span></span>
+          <span>Add a rehearsal canary<br /><span className="small">One more canary, marked SIMULATION, whose key is public. It lets you rehearse Q-Day on this account.</span></span>
         </label>
         <GuardianFields members={members} setMembers={setMembers} threshold={threshold} setThreshold={setThreshold} />
         {problem && <p className="note bad" role="alert">{problem}</p>}

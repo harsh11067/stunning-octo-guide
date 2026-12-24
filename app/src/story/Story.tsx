@@ -132,6 +132,7 @@ export function Story({ scene, phase, setPhase, step, setStep, goTo }: Props) {
           <div className="row" style={{ gap: "14px 26px" }}>
             <a href="#/account" className="btn solid big">Arm my account</a>
             <a href="#/proof" className="link">See the proof on testnet</a>
+            <a href="#/learn" className="link">Read how it works</a>
           </div>
           <p className="small">Testnet only and not audited. Built for Stellar Hacks: Full Orbit.</p>
         </div>
@@ -152,7 +153,7 @@ function Canary({ scene }: { scene: RefObject<SceneHandle | null> }) {
     <section ref={box} id="canary" data-ch="canary" className="ch" style={{ minHeight: "190vh" }}>
       <div className="qs-copy copy">
         <h2>An alarm nobody holds the key to</h2>
-        <p>The canary is a bounty locked behind an Ed25519 key with no known secret, derived in public with RFC 9380. A valid signature can only exist if Ed25519 is broken.</p>
+        <p>The canary is a bounty locked behind an Ed25519 key with no known secret, derived in public with RFC 9380. A valid signature can only exist if Ed25519 is broken. A second one watches P-256, the curve in passkeys.</p>
         <p className="small">
           {live === "loading" && "Asking testnet about the real canary…"}
           {live === "failed" && "Testnet can't be reached right now, so the real canary's state is unknown."}
@@ -174,7 +175,7 @@ function Canary({ scene }: { scene: RefObject<SceneHandle | null> }) {
               <li>The contract verifies a signature that should be impossible.</li>
               <li>The bounty pays the claimant named inside the signed message, so copying it gains nothing.</li>
               <li className="goldtext">Subscribed accounts refuse Ed25519 from here on.</li>
-              <li><a href="#/account">Rehearse it on chain with your own account</a></li>
+              <li><a href="#/canary">Do it for real on testnet</a></li>
             </ul>
           )}
         </div>
@@ -192,10 +193,10 @@ function useLiveCanary(): [RefObject<HTMLElement | null>, LiveCanary] {
     const seen = new IntersectionObserver(([e]) => {
       if (!e?.isIntersecting) return;
       seen.disconnect();
-      void Promise.all([import("../lib/account.ts"), import("../lib/config.ts")])
-        .then(async ([a, c]) => {
-          const r = await a.realCanary();
-          setLive({ tripped: r.tripped, bounty: c.xlm(r.bounty), url: c.idUrl(c.d.canary_ed25519) });
+      void Promise.all([import("../lib/canary.ts"), import("../lib/config.ts")])
+        .then(async ([{ readCanary }, c]) => {
+          const r = await readCanary(c.d.canary_ed25519);
+          setLive({ tripped: r.tripped !== undefined, bounty: c.xlm(r.bounty), url: c.idUrl(c.d.canary_ed25519) });
         })
         .catch(() => setLive("failed"));
     });

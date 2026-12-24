@@ -5,6 +5,8 @@ export const d = deployments;
 export const PASSPHRASE = Networks.TESTNET;
 export const RPC_URL = import.meta.env.VITE_RPC_URL || "https://soroban-testnet.stellar.org";
 export const HORIZON_URL = import.meta.env.VITE_HORIZON_URL || "https://horizon-testnet.stellar.org";
+/** Only the Radar reads Mainnet, and only from here. */
+export const MAINNET_HORIZON_URL = "https://horizon.stellar.org";
 /** Ledgers per day at five seconds each. */
 export const DAY = 17_280;
 export const XLM = 10_000_000n;

@@ -1,12 +1,9 @@
 /** What the console does on chain. Every write is a real testnet transaction. */
-import { Horizon } from "@quantaswitch/radar/horizon";
 import { type Plan, executePlan, planMigration } from "@quantaswitch/radar/plan";
-import { type ScanResult, scan as scanAddress } from "@quantaswitch/radar/scan";
 import {
   type AccountState,
   type ArmParams,
   type AuthorizedCall,
-  CANARY_ERRORS,
   type ExplainedCall,
   type Guardians,
   NotRefused,
@@ -26,29 +23,18 @@ import {
   specs,
   toHex,
   transferArgs,
-  invocation,
 } from "@quantaswitch/sdk";
-import { Asset, Contract, Keypair, StrKey, Transaction, TransactionBuilder, rpc, xdr } from "@stellar/stellar-sdk";
-import { DAY, HORIZON_URL, PASSPHRASE, RPC_URL, XLM, d, xlm } from "./config.ts";
+import { Asset, Contract, Keypair, StrKey, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
+import { DAY, PASSPHRASE, RPC_URL, XLM, d, xlm } from "./config.ts";
+import { forgeCanary } from "./canary.ts";
+import { fund, radar, reader, scan, server, visitorClient } from "./net.ts";
 import { sheetKey } from "./sheet.ts";
 import { get, log, set, setMeta, step } from "./store.ts";
 import { Vault } from "./vault.ts";
 
-export const server = new rpc.Server(RPC_URL);
-const horizon = new Horizon(HORIZON_URL);
-/** Reads need a source address, but nothing is ever signed with it. */
-const reader = QuantaSwitch.withFeeAccount(RPC_URL, PASSPHRASE, Keypair.random());
-const radar = { horizon, qs: reader, accountWasm: d.wasm.account };
-
-export const scan = (address: string): Promise<ScanResult> => scanAddress(address, radar);
-
-export async function realCanary(): Promise<{ tripped: boolean; bounty: bigint }> {
-  const c = reader.canary(d.canary_ed25519);
-  const [tripped, info] = await Promise.all([c.view<boolean>("is_tripped"), c.view<{ bounty: bigint }>("info")]);
-  return { tripped, bounty: info.bounty };
-}
-
 // ---- reading ----------------------------------------------------------------
+
+export { scan };
 
 export interface SessionView {
   id: number;
@@ -131,27 +117,9 @@ const need = <T>(v: T | undefined, what: string): T => {
 const vault = () => need(get().vault, "Unlock your account first.");
 const live = () => need(get().live, "The account hasn't loaded yet.");
 
-const exists = (address: string) => server.getAccount(address).then(() => true, () => false);
-/**
- * Makes sure a testnet account exists. Friendbot can report failure although its
- * payment lands moments later, so what counts is whether the account shows up.
- */
-async function fund(address: string): Promise<void> {
-  if (await exists(address)) return;
-  let reason: unknown;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    await server.fundAddress(address).catch((e: unknown) => (reason = e));
-    for (let i = 0; i < 6; i++) {
-      if (await exists(address)) return;
-      await new Promise((r) => setTimeout(r, 1_500));
-    }
-  }
-  console.error(reason);
-  throw new Error("Friendbot, which hands out test XLM, isn't answering. Try again in a minute.");
-}
 let client: { fee: string; qs: QuantaSwitch } | undefined;
 /** Paid by this browser's Friendbot account, so no server is involved. */
-async function own(): Promise<QuantaSwitch> {
+export async function own(): Promise<QuantaSwitch> {
   const { fee } = vault();
   if (client?.fee !== fee.publicKey()) {
     await fund(fee.publicKey());
@@ -162,7 +130,7 @@ async function own(): Promise<QuantaSwitch> {
 const acct = async () => (await own()).account(need(get().meta.account, "Arm an account first."));
 
 /** The strongest signature the phase and lockdown call for. */
-function adminSigner(): Signer {
+export function adminSigner(): Signer {
   const { state, lockdown } = live();
   const v = vault();
   if (state.phase === 0) return signWith.classical(v.classical);
@@ -224,7 +192,7 @@ export async function arm(o: ArmChoices): Promise<void> {
   // A previous attempt may have landed after the page gave up on it.
   if (meta.account && (await readAccounts(server, [meta.account])).length > 0) return finishArm();
   const qs = await own();
-  const canaries = [d.canary_ed25519];
+  const canaries = [d.canary_ed25519, d.canary_p256];
   if (o.rehearsal) {
     let id = meta.rehearsal;
     if (!id) {
@@ -253,7 +221,7 @@ export async function arm(o: ArmChoices): Promise<void> {
   // Known before it exists, so a lost response can't lose the account.
   setMeta({ account: await factory.predict(salt, init) });
   const r = await factory.deploy(salt, init, v.pq);
-  log({ text: "Armed: account deployed, ML-DSA key hash committed, canary subscribed", hash: r.hash });
+  log({ text: "Armed: account deployed, ML-DSA key hash committed, canaries subscribed", hash: r.hash });
   await finishArm();
 }
 async function finishArm(): Promise<void> {
@@ -425,51 +393,35 @@ export interface Outcome {
   refusal?: string;
 }
 
-let robber: Promise<Keypair> | undefined;
-/** The attacker's own funded account. Attackers pay their own fees. */
-const attacker = () =>
-  (robber ??= (async () => {
-    const k = Keypair.random();
-    await fund(k.publicKey());
-    return k;
-  })().catch((e: unknown) => {
-    robber = undefined;
-    throw e;
-  }));
-
 /**
  * Attacks this account as someone who can forge Ed25519: by signing with its
  * real Ed25519 key, since a perfect forgery looks exactly the same.
  */
 export async function attack(id: AttackId): Promise<Outcome> {
-  const thief = await attacker();
-  const qs = QuantaSwitch.withFeeAccount(RPC_URL, PASSPHRASE, thief);
+  if (id === "canary") {
+    const r = await forgeCanary("Ed25519");
+    log({ text: `Attack: ${ATTACK_NAME[id]}. Refused (${r.refusal})`, hash: r.hash, refused: true });
+    return r;
+  }
+  const { key: thief, qs } = await visitorClient();
   const me = need(get().meta.account, "Arm an account first.");
   const { state, balance, sessions } = live();
   const forged = { signers: { [me]: signWith.classical(vault().classical) } };
   const pay = (n: bigint) => qs.authorize(d.native_token, "transfer", transferArgs(me, thief.publicKey(), n), forged);
 
   let call: AuthorizedCall;
-  let names: Map<number, string> | undefined;
-  let touches = [me, ...state.canaries];
   if (id === "takeover") {
     const theirs = PqKey.random();
     call = await qs.authorize(me, "rotate_pq", specs.account.funcArgsToScVals("rotate_pq", { new: theirs.ref, pop: qs.account(me).prove(theirs) }), forged);
   } else if (id === "drain") call = await pay(balance);
   else if (id === "skim") call = await pay(XLM);
-  else if (id === "replay") call = need(lastPayment, "Send a payment first, so there is something to replay.");
-  else {
-    const sig = crypto.getRandomValues(new Uint8Array(64));
-    call = { func: invocation(d.canary_ed25519, "trip", specs.canary.funcArgsToScVals("trip", { claimant: thief.publicKey(), sig })), auth: [] };
-    names = CANARY_ERRORS;
-    touches = [d.canary_ed25519];
-  }
+  else call = need(lastPayment, "Send a payment first, so there is something to replay.");
 
   // A replay gets as far as charging the limits before its nonce is refused.
   const writes = [new Contract(me).getFootprint(), ...sessions.map((s) => sessionKey(me, s.id))];
   let out: Outcome;
   try {
-    const r = await landRefusal(server, PASSPHRASE, thief, call, { touches, names, writes: id === "canary" ? [] : writes });
+    const r = await landRefusal(server, PASSPHRASE, thief, call, { touches: [me, ...state.canaries], writes });
     out = { hash: r.hash, refusal: r.error };
   } catch (e) {
     if (!(e instanceof NotRefused)) throw e;

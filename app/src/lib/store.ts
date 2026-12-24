@@ -22,6 +22,8 @@ export interface Meta {
   /** A canary labelled SIMULATION, for rehearsing Q-Day. */
   rehearsal?: string;
   usedSession?: boolean;
+  /** A lost account that guardians are asked to give to this browser's key. */
+  recovering?: { account: string; code: string };
   log: LogEntry[];
 }
 

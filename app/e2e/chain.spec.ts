@@ -1,4 +1,4 @@
-import { type Page, expect, test } from "@playwright/test";
+import { type Browser, type Page, expect, test } from "@playwright/test";
 
 const PASSWORD = "correct horse battery";
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -123,4 +123,52 @@ test("a passkey yields the ML-DSA key and opens the vault again", async ({ page 
   await button(page, "Unlock with passkey").click();
   await pay(page, "4", /^ML-DSA$/);
   await quiet(page);
+});
+
+/** Every browser context has its own storage, like another person's browser. */
+const person = async (browser: Browser) => (await browser.newContext()).newPage();
+const addressOf = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getItem("quantaswitch.account")!) as { account: string }).account);
+
+test("a guardian helps someone who lost everything, and the owner can veto", async ({ browser }) => {
+  const [guardian, owner, lost] = await Promise.all([person(browser), person(browser), person(browser)]);
+  await Promise.all([guardian, owner].map((p) => arm(p, withPassword(p))));
+  const [helper, account] = await Promise.all([addressOf(guardian), addressOf(owner)]);
+
+  await tab(owner, "Switch");
+  await owner.getByText("Guardians (optional)").click();
+  await owner.getByLabel("Their addresses, one per line").fill(helper);
+  await button(owner, "Save guardians").click();
+  await expect(owner.getByText("1 of 1 guardians can give this account a new key.")).toBeVisible();
+
+  // A browser that never saw the account makes a new key and a request.
+  await lost.goto("/#/recovery");
+  await lost.getByLabel("The account that needs help").fill(account);
+  await button(lost, "Continue").click();
+  await lost.getByLabel("A password for the new key").fill(PASSWORD);
+  await button(lost, "Make the request").click();
+  const request = await lost.getByTestId("request").inputValue();
+
+  await guardian.getByRole("link", { name: "Recovery", exact: true }).click();
+  await button(guardian, "I'm a guardian").click();
+  await guardian.getByLabel("Request code").fill(request);
+  await button(guardian, "Read it").click();
+  await expect(guardian.getByRole("heading", { name: "Give this account a new ML-DSA key" })).toBeVisible();
+  await button(guardian, "Sign as a guardian").click();
+  const signed = await guardian.getByTestId("signed").inputValue();
+
+  // The unsigned code brings nothing new. The request survives a reload.
+  await lost.reload();
+  await lost.getByLabel("A signed code from a guardian").fill(request);
+  await button(lost, "Add the signature").click();
+  await expect(lost.getByRole("alert")).toContainText("no new signature");
+  await lost.getByLabel("A signed code from a guardian").fill(signed);
+  await button(lost, "Add the signature").click();
+  await button(lost, "Start the recovery").click();
+  await expect(lost.getByText("The waiting period has started.")).toBeVisible();
+
+  await expect(owner.getByText("Your guardians are giving this account a new key.")).toBeVisible();
+  await button(owner, "Veto it").click();
+  await expect(button(owner, "Veto it")).toHaveCount(0);
+  await tab(owner, "Activity");
+  await expect(owner.getByText("Recovery vetoed")).toBeVisible();
 });

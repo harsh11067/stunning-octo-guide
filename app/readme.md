@@ -3,14 +3,16 @@
 ```bash
 npm run app           # from the repository root: development server
 npm run app:build     # static files in app/dist
-npm run app:test      # browser tests; `chain.spec.ts` sends testnet transactions
+npm run app:test      # browser tests; `chain` and `live` send testnet transactions
 ```
 
 | Folder | What is in it |
 |---|---|
 | `src/story` | The front page. Loads neither the Stellar SDK nor any key code |
-| `src/console` | The ceremony, the account and the proof page |
-| `src/lib/account.ts` | Everything that reaches the network |
+| `src/console` | The ceremony and the account |
+| `src/pages` | Radar, Canary, Recovery, Network, Learn, Build and Proof. Each loads on its own |
+| `src/snippets` | The code on the Build page. Type-checked with the app, and `npx tsx` runs it |
+| `src/lib` | `net.ts`, `account.ts`, `canary.ts`, `recovery.ts` and `activity.ts` talk to the network |
 | `src/lib/vault.ts` | Keys at rest: AES-256-GCM, opened by a passkey (PRF) or a password (scrypt) |
 | `src/scene` | Connects the page to the 3D scene |
 | `public/scene` | The scene: a built bundle and its images |

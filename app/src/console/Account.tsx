@@ -311,7 +311,7 @@ function GuardianForm() {
       <p>{now?.members.length ? `${now.threshold} of ${now.members.length} guardians can give this account a new key.` : "Nobody can recover this account for you yet."}</p>
       <GuardianFields members={members} setMembers={setMembers} threshold={threshold} setThreshold={setThreshold} />
       {problem && <p className="note bad" role="alert">{problem}</p>}
-      <div><button type="submit" className="btn line" disabled={!!busy}>Save guardians</button></div>
+      <div className="row"><button type="submit" className="btn line" disabled={!!busy}>Save guardians</button><a href="#/recovery" className="link small">How recovery works</a></div>
     </form>
   );
 }

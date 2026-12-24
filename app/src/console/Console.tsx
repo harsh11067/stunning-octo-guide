@@ -7,7 +7,7 @@ import { reset, run, set, useStore } from "../lib/store.ts";
 import { Vault } from "../lib/vault.ts";
 import { Account } from "./Account.tsx";
 import { ArmStep, GenesisStep, MoveStep, ScanStep } from "./Ceremony.tsx";
-import { Status } from "./ui.tsx";
+import { Id, Status } from "./ui.tsx";
 
 export interface View {
   look: Look;
@@ -35,6 +35,7 @@ export default function Console({ look, scene, ready }: View & { ready: boolean 
 
   let body: React.ReactNode;
   if (lock && !vault) body = <Unlock kind={lock} />;
+  else if (meta.recovering && !meta.account) body = <Waiting account={meta.recovering.account} />;
   else if (meta.stage > 1 && !vault) body = <Lost />;
   else if (meta.stage === 0) body = <ScanStep />;
   else if (meta.stage === 1) body = <GenesisStep />;
@@ -84,6 +85,16 @@ function Unlock({ kind }: { kind: "passkey" | "password" }) {
     </>
   );
 }
+
+const Waiting = ({ account }: { account: string }) => (
+  <>
+    <h2>Waiting for your guardians</h2>
+    <Id id={account} />
+    <p>This browser holds the new key for this account. It opens here once your guardians have agreed and the waiting period is over.</p>
+    <div className="row"><a href="#/recovery" className="btn solid">See the recovery</a></div>
+    <Forget />
+  </>
+);
 
 const Lost = () => (
   <>
