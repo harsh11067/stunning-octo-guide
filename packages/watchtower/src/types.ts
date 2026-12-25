@@ -3,7 +3,7 @@ import type { AccountState } from "@quantaswitch/sdk";
 export type { AccountState };
 
 export type ChainEvent =
-  | { kind: "account_created"; account: string; tx: string; ledger: number }
+  | { kind: "account_created" | "vault_created"; account: string; tx: string; ledger: number }
   | { kind: string; account: string; tx: string; ledger?: number; data?: string };
 
 export interface Chain {
@@ -31,6 +31,9 @@ export interface Store {
   setLastLedger(n: number): void;
   accounts(): string[];
   addAccount(id: string): void;
+  /** v2 accounts. */
+  vaults(): string[];
+  addVault(id: string): void;
   audit(e: ChainEvent): void;
   queueAlert(a: Alert): void;
   pendingAlerts(): Alert[];

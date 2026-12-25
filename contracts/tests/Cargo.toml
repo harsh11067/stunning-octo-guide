@@ -13,6 +13,11 @@ soroban-sdk = { workspace = true, features = ["testutils"] }
 quanta-shared = { workspace = true }
 quanta-account = { path = "../quanta-account" }
 quantum-canary = { path = "../quantum-canary" }
+quanta-shared-v2 = { workspace = true }
+quanta-account-v2 = { path = "../quanta-account-v2" }
+release-registry = { path = "../release-registry" }
+quanta-factory-v2 = { path = "../quanta-factory-v2" }
+incident-registry = { path = "../incident-registry" }
 mldsa-verifier = { path = "../mldsa-verifier" }
 canary-policy = { path = "../canary-policy" }
 ml-dsa = { workspace = true }

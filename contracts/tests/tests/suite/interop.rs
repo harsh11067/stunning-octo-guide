@@ -136,3 +136,50 @@ fn signatures_encoded_by_the_sdk_decode_in_the_contract() {
         assert_eq!(QuantaSig::try_from_val(&env, &raw).unwrap(), want, "{name}");
     }
 }
+
+/// The v2 envelope, the guardian commitment and the authority argument.
+#[test]
+fn rescue_messages_match_the_sdk() {
+    use quanta_account_v2::{shared_v2::envelope, Approver, By, QuantaSigV2};
+    let (env, v) = (Env::default(), vectors());
+    let v = &v["rescue"];
+    let scval = |v: &Value| ScVal::from_xdr(bytes(v), Limits::none()).unwrap();
+    let key = Pq::from_seed([65; 32], PqAlg::MlDsa65);
+    for c in v["envelopes"].as_array().unwrap() {
+        let epoch = c["epoch"].as_u64().unwrap() as u32;
+        let until: u64 = c["expires_at"].as_str().unwrap().parse().unwrap();
+        let m = envelope::message(&env, &[0x5a; 32], epoch, until);
+        assert_eq!(m.to_array().to_vec(), bytes(&c["message"]));
+        let made = key.raw_sign(&m.to_array(), envelope::CONTEXT);
+        assert_eq!(made, bytes(&c["signature"]));
+        let s = QuantaSigV2::try_from_val(&env, &scval(&c["scval"])).unwrap();
+        assert_eq!((s.epoch, s.expires_at), (epoch, until));
+        assert!(matches!(s.inner, quanta_account_v2::QuantaSig::Hybrid(..)));
+    }
+    let mut approver = None;
+    for g in v["guardians"].as_array().unwrap() {
+        let guardian = Address::from_str(&env, g["guardian"].as_str().unwrap());
+        let salt = BytesN::from_array(&env, &arr(&g["salt"]));
+        let made = quanta_tests::v2::commitment(&env, &guardian, &salt);
+        assert_eq!(made.to_array().to_vec(), bytes(&g["commitment"]));
+        approver.get_or_insert(guardian);
+    }
+    let guardian = approver.unwrap();
+    let salt = BytesN::from_array(&env, &[1; 32]);
+    let list = soroban_sdk::vec![
+        &env,
+        Approver {
+            guardian: guardian.clone(),
+            salt
+        }
+    ];
+    for (name, by) in [
+        ("classical", By::Classical),
+        ("owner", By::Owner),
+        ("anyone", By::Anyone),
+        ("helper", By::Helper(guardian)),
+        ("guardians", By::Guardians(list)),
+    ] {
+        assert_eq!(By::try_from_val(&env, &scval(&v["by"][name])).unwrap(), by);
+    }
+}

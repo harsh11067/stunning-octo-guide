@@ -1,0 +1,443 @@
+/**
+ * v2 on testnet: what happens after a key is stolen. As in v1 every attack is
+ * really submitted, and must fail on chain with the exact error named here.
+ * Writes the `v2` section of proof.json. Needs no secrets.
+ *
+ * The accounts here live on a fast clock, where a "day" lasts 20 or 10
+ * seconds, or this would take a month. That is a setting of the account, not
+ * another code path, and such an account can't reach security stage 2.
+ */
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { Address, Keypair, scValToNative, type xdr } from "@stellar/stellar-sdk";
+import {
+  ANY_RELEASE,
+  type Approver,
+  type AuthorizedCall,
+  By,
+  CAN,
+  type Change,
+  type ErrorNames,
+  type IncidentReport,
+  IncidentRegistry,
+  PqKey,
+  type QuantaSwitch,
+  type ReleaseMeta,
+  type ReleasePolicy,
+  ReleaseRegistry,
+  RELEASE_ERRORS,
+  RING,
+  type RescueAccount,
+  RescueFactory,
+  type RescueInit,
+  type RescueKey,
+  type TxResult,
+  type When,
+  WotsKey,
+  createContract,
+  dormancyPlan,
+  fromHex,
+  guardianCommitment,
+  invocation,
+  landRefusal,
+  registryEntryKeys,
+  rescueKey,
+  rescueKeys,
+  sealWith,
+  specs,
+  toHex,
+  transferArgs,
+} from "../packages/sdk/src/index.ts";
+import { PASSPHRASE, XLM, explorer, freshClient, loadDeployments, loadV2, server } from "./lib.ts";
+
+const d = loadDeployments();
+const v2 = loadV2();
+const token = d.native_token;
+const canaries = [d.canary_ed25519, d.canary_p256];
+
+interface Row {
+  id: string;
+  name: string;
+  /** `rejected`: no validator would even put it into a ledger. */
+  expect: "ok" | "fail" | "rejected";
+  error?: string;
+  tx?: string;
+  explorer?: string;
+  cpu?: number;
+  fee_stroops?: string;
+  tx_bytes?: number;
+}
+const rows: Row[] = [];
+const contracts: Record<string, string> = { factory: v2.factory, incidents: v2.incidents };
+const seed = () => crypto.getRandomValues(new Uint8Array(32));
+
+function add(r: Row) {
+  rows.push(r);
+  const mark = r.expect === "ok" ? "\x1b[32m✔\x1b[0m" : `\x1b[31m✘ ${r.error}\x1b[0m`;
+  console.log(`${r.id.padStart(4)}  ${r.name}  ${mark}${r.explorer ? `\n      ${r.explorer}` : ""}`);
+}
+const ok = <T extends TxResult>(id: string, name: string, r: T): T => {
+  add({ id, name, expect: "ok", tx: r.hash, explorer: explorer(r.hash), cpu: r.cpu, fee_stroops: `${r.fee}`, tx_bytes: r.bytes });
+  return r;
+};
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Waits for both clocks of a deadline, plus the ledger that shows it. */
+async function until(w: When): Promise<void> {
+  for (;;) {
+    const l = await server.getLatestLedger();
+    if (BigInt(l.closeTime) >= w.secs && l.sequence >= w.ledger) return;
+    await sleep(2_000);
+  }
+}
+
+interface Guard extends Approver {
+  signer: Keypair;
+}
+
+/** One hot account with its haven, guardians, helper and thief. */
+class Vault {
+  readonly qs: QuantaSwitch;
+  readonly payer: Keypair;
+  readonly ed = Keypair.random();
+  pq = PqKey.random();
+  readonly coldKey = PqKey.random();
+  sheet = WotsKey.fromSeed(seed());
+  readonly guards: Guard[];
+  readonly helper = Keypair.random();
+  readonly thief = Keypair.random();
+  hot!: RescueAccount;
+  haven!: RescueAccount;
+
+  private constructor(qs: QuantaSwitch, payer: Keypair) {
+    this.qs = qs;
+    this.payer = payer;
+    this.guards = [Keypair.random(), Keypair.random()].map((signer) => ({ guardian: signer.publicKey(), salt: seed(), signer }));
+  }
+
+  static async open(daySecs: bigint, tweak: Partial<RescueInit> = {}) {
+    const { qs, payer } = await freshClient();
+    const v = new Vault(qs, payer);
+    for (const k of [...v.guards.map((g) => g.signer), v.helper, v.thief]) await server.fundAddress(k.publicKey());
+    const guardians = { commitments: v.guards.map(guardianCommitment), threshold: 2, delay_days: 2 };
+    const base: RescueInit = {
+      pq: v.coldKey.ref,
+      canaries,
+      budgets: [{ token, per_day: 100n * XLM }],
+      guardians,
+      helpers: [],
+      code: { tag: "Pinned" },
+      release_policy: ANY_RELEASE,
+      hybrid_days: 1,
+      day_secs: daySecs,
+    };
+    const { haven: _, ...hot }: RescueInit = {
+      ...base,
+      classical: v.ed.rawPublicKey(),
+      pq: v.pq.ref,
+      breakglass_root: v.sheet.root,
+      helpers: [{ who: v.helper.publicKey(), can: CAN.freeze | CAN.sweep }],
+      ...tweak,
+    };
+    const r = await new RescueFactory(qs, v2.factory).deployPair(seed(), { init: hot, pq: v.pq }, { init: base, pq: v.coldKey });
+    v.hot = r.hot;
+    v.haven = r.haven;
+    await qs.transfer(token, payer.publicKey(), v.hot.id, 1_000n * XLM, payer);
+    return { v, r };
+  }
+
+  get c(): RescueKey {
+    return rescueKey.classical(this.ed);
+  }
+  get p(): RescueKey {
+    return rescueKey.owner(this.pq);
+  }
+  get cp(): RescueKey {
+    return rescueKey.both(this.ed, this.pq);
+  }
+  signPay(n: bigint, key: RescueKey, validFor?: number, to = this.thief.publicKey()) {
+    return this.hot.sign(token, "transfer", transferArgs(this.hot.id, to, n * XLM), key, { validFor });
+  }
+  signCall(fn: string, args: object, key: RescueKey) {
+    return this.hot.sign(this.hot.id, fn, specs.rescue.funcArgsToScVals(fn, args), key);
+  }
+  bare(fn: string, args: object): AuthorizedCall {
+    return { func: invocation(this.hot.id, fn, specs.rescue.funcArgsToScVals(fn, args)), auth: [] };
+  }
+  async refused(id: string, name: string, error: string, call: AuthorizedCall, o: { names?: ErrorNames; touches?: string[] } = {}) {
+    const r = await landRefusal(server, PASSPHRASE, this.payer, call, {
+      names: this.hot.names,
+      ...o,
+      touches: o.touches ?? [this.hot.id, ...canaries],
+      keys: rescueKeys(this.hot.id),
+      expect: error,
+    });
+    add({ id, name, expect: "fail", error: r.error, tx: r.hash, explorer: explorer(r.hash) });
+  }
+}
+
+/** Rows 35–48: one account, one thief, and everyone who can stop them. */
+async function heist() {
+  const { v, r } = await Vault.open(20n);
+  const { hot, haven, thief } = v;
+  contracts.example_vault = hot.id;
+  contracts.example_haven = haven.id;
+  ok("35", "a hot account and its cold haven are born in one transaction", r);
+  ok("35a", "the Ed25519 key pays 10 XLM at once, from the instant budget of 100 a day", await hot.pay(token, v.payer.publicKey(), 10n * XLM, v.c));
+
+  // The thief has the Ed25519 key.
+  await v.refused("36", "the thief pays out 101 XLM", "UseQueue", await v.signPay(101n, v.c));
+  const theft = ok("37", "the thief queues 600 XLM instead, for everyone to see", await hot.queueTransfer(token, thief.publicKey(), 600n * XLM, v.c));
+  await v.refused("38", "the thief executes it before the delay is over", "QueueNotReady", v.bare("execute_queued", { id: theft.id }));
+  ok("39", "the owner calls it off with ML-DSA", await hot.cancel(theft.id, v.p));
+  await v.refused("39a", "the thief executes it all the same", "NotFound", v.bare("execute_queued", { id: theft.id }));
+
+  const mine = ok("40a", "the owner queues 200 XLM", await hot.queueTransfer(token, v.payer.publicKey(), 200n * XLM, v.p));
+  await v.refused("40", "the thief calls off the owner's payment", "TierTooLow", await v.signCall("cancel", { by: By.classical, id: mine.id }, v.c));
+  await until((await hot.queue())[0]!.ready);
+  ok("40b", "after the delay anyone can execute the owner's payment", await hot.executeQueued(mine.id));
+
+  const reroute: Change = { tag: "Haven", values: [thief.publicKey()] };
+  await v.refused("41", "the thief makes themself the haven", "InsufficientSignature", await v.signCall("propose", { by: By.owner, change: reroute }, v.c));
+  const change = ok("42a", "a thief with BOTH keys proposes it: it has to wait 14 days", await hot.propose(reroute, v.cp));
+  ok("42", "two guardians call it off", await hot.byGuardians("cancel", { id: change.id }, v.guards));
+
+  // Signatures that leaked.
+  const phished = await v.signPay(50n, v.p, 110);
+  const stale = await v.signPay(1n, v.p, 6);
+  await v.refused("45", "a wallet is tricked into signing for a whole day", "ValidityTooLong", await v.signPay(50n, v.p, 86_400));
+  await sleep(12_000);
+  await v.refused("45a", "a genuine ML-DSA signature, seconds after it expired", "SignatureExpired", stale);
+  ok("44a", "the owner voids every signature made so far", await hot.bumpEpoch(v.p));
+  await v.refused("44", "a phished ML-DSA signature that was still valid", "StaleEpoch", phished);
+
+  // The helper.
+  const { helper } = v;
+  const forged = await v.signPay(50n, rescueKey.classical(helper), undefined, helper.publicKey());
+  await v.refused("46", "the helper tries to pay itself", "InvalidSignature", forged);
+  ok("47a", "one guardian freezes the account", await hot.byGuardians("freeze", {}, v.guards.slice(0, 1)));
+  await v.refused("47", "the thief pays from a frozen account", "Frozen", await v.signPay(1n, v.c));
+  await until((await hot.config()).freeze.until);
+  ok("48", "the freeze ends by itself, and the owner pays", await hot.pay(token, v.payer.publicKey(), XLM, v.p));
+  const sweep = await hot.outside("sweep_to_haven", { by: By.helper(helper.publicKey()), tokens: [token] }, { [helper.publicKey()]: helper });
+  ok("43", "the helper moves everything to the haven, the only place it can", sweep);
+}
+
+/** Rows 55–57: the owner's own key is stolen, and nobody can tell who is who. */
+async function dispute() {
+  const { v } = await Vault.open(20n);
+  const { hot, haven, thief } = v;
+  const id = (await hot.queueTransfer(token, thief.publicKey(), 900n * XLM, v.p)).id;
+  ok("55a", "a thief has the ML-DSA key and queues 900 XLM: two guardians call it off", await hot.byGuardians("cancel", { id }, v.guards));
+  ok("55b", "the guardians start replacing the stolen key", await hot.recoveryInitiate(PqKey.random(), v.guards));
+  ok("55c", "the thief, who has both keys, vetoes that. The account is now contested", await hot.call("recovery_veto", {}, v.cp));
+  const again = await v.signCall("queue_transfer", { by: By.owner, token, to: thief.publicKey(), amount: XLM }, v.p);
+  await v.refused("55", "while contested, the thief queues another payment", "Contested", again);
+  ok("55d", "but a stranger may send the money to the haven", await hot.outside("sweep_to_haven", { by: By.anyone, tokens: [token] }));
+  const held = scValToNative(await v.qs.read(token, "balance", [Address.fromString(haven.id).toScVal()])) as bigint;
+  if (held !== 1_000n * XLM) throw new Error(`the haven holds ${held}`);
+
+  const next = WotsKey.fromSeed(seed());
+  const fresh = PqKey.random();
+  ok("56", "the printed break-glass sheet ends the dispute with a new key", await hot.breakglassRotate(fresh, next.root, v.sheet));
+  await v.refused("56a", "the thief's ML-DSA key after that", "PqKeyMismatch", await v.signPay(1n, v.p));
+  v.pq = fresh;
+
+  const latest = await server.getLatestLedger();
+  const report: IncidentReport = {
+    authority: "owner_pq",
+    compromised_since_ledger: latest.sequence - 60,
+    disputed_txs: [],
+    disputed_destinations: [thief.publicKey()],
+    evidence_uri: "https://github.com/harsh11067/stunning-octo-guide/blob/main/proof.json",
+    evidence_hash: new Uint8Array(32),
+  };
+  const incidents = new IncidentRegistry(v.qs, v2.incidents);
+  const args = specs.incidents.funcArgsToScVals("file", { account: hot.id, report }) as xdr.ScVal[];
+  await v.refused("57a", "the Ed25519 key files a false incident report", "InsufficientSignature", await hot.sign(v2.incidents, "file", args, v.c));
+  ok("57", "the owner puts the incident on record", await incidents.file(hot, report, v.p));
+}
+
+/** Rows 49–53: new code for everyone, and two accounts that judge it. */
+async function releases() {
+  const DAY = 10n;
+  const { qs, payer } = await freshClient();
+  const factory = new RescueFactory(qs, v2.factory);
+  const [auditor, funder] = [Keypair.random(), payer];
+  await server.fundAddress(auditor.publicKey());
+  const base = (pq: PqKey): RescueInit => ({
+    pq: pq.ref,
+    canaries: [],
+    budgets: [{ token, per_day: 100n * XLM }],
+    guardians: { commitments: [], threshold: 0, delay_days: 0 },
+    helpers: [],
+    code: { tag: "Pinned" },
+    release_policy: ANY_RELEASE,
+    hybrid_days: 1,
+    day_secs: DAY,
+  });
+  const keys = [PqKey.random(), PqKey.random(), PqKey.random()];
+  const council: RescueAccount[] = [];
+  for (const k of keys) council.push((await factory.deploy(seed(), base(k), k)).account);
+  const members = council.map((m) => m.id);
+  const code = (k: keyof typeof v2.wasm) => fromHex(v2.wasm[k]);
+  const made = await createContract(
+    qs,
+    code("registry"),
+    specs.releases.funcArgsToScVals("__constructor", { council: { members, threshold: 3, emergency: 2 }, first: code("account"), day_secs: DAY }),
+  );
+  const registry = new ReleaseRegistry(qs, scValToNative(made.value!));
+  contracts.release_registry_DRILL = registry.id;
+  ok("49a", "a release registry whose council is three post-quantum accounts", made);
+
+  const strict: ReleasePolicy = { min_notice_secs: 14n * DAY, auditors: [auditor.publicKey()], min_auditors: 1, require_rollback_safe: true, max_deny_to_allow: 0 };
+  const follow = { registry: registry.id, code: { tag: "Following" as const, values: [RING.stable] as [0 | 1] } };
+  const [ka, kb, kc] = [PqKey.random(), PqKey.random(), PqKey.random()];
+  const a = (await factory.deploy(seed(), { ...base(ka), ...follow }, ka)).account;
+  const b = (await factory.deploy(seed(), { ...base(kb), ...follow, release_policy: strict }, kb)).account;
+  const c = (await factory.deploy(seed(), base(kc), kc)).account;
+  Object.assign(contracts, { follower_A: a.id, follower_B_strict: b.id, pinned_C: c.id });
+  const version = async (x: RescueAccount) => (await x.code()).version;
+  const expect = async (what: string, want: [string, string, string]) => {
+    const got = await Promise.all([a, b, c].map(version));
+    if (got.join() !== want.join()) throw new Error(`${what}: A, B, C run ${got}, not ${want}`);
+  };
+
+  /** Signatures of council members, each in its account's own format. */
+  const sign = async (who: number[]) => {
+    const now = BigInt((await server.getLatestLedger()).closeTime);
+    return Object.fromEntries(who.map((i) => [members[i]!, sealWith(rescueKey.owner(keys[i]!), { epoch: 0, expiresAt: now + 100n })]));
+  };
+  const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  const file = (p: string) => new Uint8Array(createHash("sha256").update(readFileSync(new URL(`../releases/${p}`, import.meta.url))).digest());
+  const meta = (v: string, k: keyof typeof v2.wasm, claims: { denyToAllow: number }): ReleaseMeta => ({
+    version: v,
+    wasm_hash: code(k),
+    git_commit: fromHex(head),
+    attestation: new Uint8Array(32), // no CI attestation: these builds are a drill
+    rebuild_hash: code(k),
+    spec_diff_hash: file(`${v}/interface.diff`),
+    dar_report_hash: file(`${v}/dar.json`),
+    deny_to_allow: claims.denyToAllow,
+    rollback_safe: true,
+    notes_uri: `https://github.com/harsh11067/stunning-octo-guide/tree/main/releases/${v}`,
+  });
+  const propose = async (ring: 0 | 1, m: ReleaseMeta, audited: boolean) => {
+    await registry.call("propose", { ring, meta: m, proposer: members[0] }, await sign([0]));
+    const id = await registry.count();
+    for (const i of [0, 1, 2]) await registry.call("approve", { id, approver: members[i] }, await sign([i]));
+    if (audited) await registry.call("approve", { id, approver: auditor.publicKey() }, { [auditor.publicKey()]: auditor });
+    return id;
+  };
+  const schedule = async (id: number) => {
+    const r = await registry.call("schedule", { id });
+    return { r, activates: (await registry.release(id))!.activates };
+  };
+  const activate = async (id: number, when: When) => {
+    await until(when);
+    return registry.call("activate", { id });
+  };
+  const canary = async (m: ReleaseMeta) => {
+    const id = await propose(RING.canary, m, false);
+    await activate(id, (await schedule(id)).activates);
+    await until((await registry.ring(RING.canary)).since);
+  };
+  const refuse = async (id: string, name: string, error: string, on: RescueAccount | ReleaseRegistry, call: AuthorizedCall) => {
+    const names: ErrorNames = on instanceof ReleaseRegistry ? RELEASE_ERRORS : on.names;
+    const keys = on instanceof ReleaseRegistry ? [] : rescueKeys(on.id);
+    const r = await landRefusal(server, PASSPHRASE, funder, call, { names, touches: [on.id, registry.id, a.id], keys: [...keys, ...registryKeys(registry.id)], expect: error });
+    add({ id, name, expect: "fail", error: r.error, tx: r.hash, explorer: explorer(r.hash) });
+  };
+
+  // 2.1.0, an honest release.
+  const good = meta("2.1.0", "drill_2_1", { denyToAllow: 0 });
+  await canary(good);
+  const g = await propose(RING.stable, good, true);
+  const gs = await schedule(g);
+  ok("49b", "release 2.1.0 is audited, soaked on the canary ring, and scheduled with 14 days' notice", gs.r);
+  // The evil one uses the time to soak.
+  const evil = meta("2.2.0-drill", "drill_evil", { denyToAllow: 0 });
+  await canary(evil);
+  ok("49", "2.1.0 goes live: the followers A and B switch in one ledger, pinned C doesn't", await activate(g, gs.activates));
+  await expect("after 2.1.0", ["2.1.0", "2.1.0", "2.0.0"]);
+
+  // The council turned, or was hacked. No auditor signs this one.
+  const e = await propose(RING.stable, evil, false);
+  const es = await schedule(e);
+  ok("50a", "a hacked council schedules 2.2.0, which drops the instant budget. No auditor approved it", es.r);
+  ok("50", "anyone has the strict account B pin itself in time", await b.pinIfPolicyViolated());
+  await refuse("51", "the same on A, whose owner accepts any release", "PolicyNotViolated", a, {
+    func: invocation(a.id, "pin_if_policy_violated", []),
+    auth: [],
+  });
+  ok("50b", "2.2.0 goes live: only A runs it", await activate(e, es.activates));
+  await expect("after 2.2.0", ["2.2.0-drill", "2.1.0", "2.0.0"]);
+
+  const back = await registry.call("rollback", { ring: RING.stable, approvers: [members[0], members[1]] }, await sign([0, 1]));
+  ok("52", "two council members roll back: A is on 2.1.0 again, at once", back);
+  await expect("after the rollback", ["2.1.0", "2.1.0", "2.0.0"]);
+  const revoked = await registry.call("revoke", { hash: evil.wasm_hash, approvers: members }, await sign([0, 1, 2]));
+  ok("53a", "the full council revokes the evil code for good", revoked);
+  const to: Change = { tag: "UnpinTo", values: [evil.wasm_hash] };
+  const move = await b.sign(b.id, "propose", specs.rescue.funcArgsToScVals("propose", { by: By.owner, change: to }), rescueKey.owner(kb));
+  await refuse("53", "B's owner is tricked into moving to it", "ReleaseNotApproved", b, move);
+}
+
+/** The registry entries an account reads while it judges a release. */
+const registryKeys = (id: string): xdr.LedgerKey[] => registryEntryKeys(id, 8, fromHex(v2.wasm.drill_evil));
+
+/** Row 54: an ordinary account that leaves a will. */
+async function dormancy() {
+  const { payer: owner } = await freshClient();
+  const heir = Keypair.random();
+  await server.fundAddress(heir.publicKey());
+  const plan = async (seconds: number) => {
+    const a = await server.getAccount(owner.publicKey());
+    const account = { id: owner.publicKey(), sequence: a.sequenceNumber(), subentries: 0, balances: [{ amount: "10000.0000000" }] };
+    const p = dormancyPlan(account, seconds / 86_400, heir.publicKey(), PASSPHRASE);
+    p.tx.sign(owner);
+    return p.tx;
+  };
+  const attempt = async (tx: Awaited<ReturnType<typeof plan>>) => {
+    const r = await server.sendTransaction(tx);
+    if (r.status !== "ERROR") throw new Error(`the network took a plan it should refuse: ${r.status}`);
+    return r.errorResult!.result.type;
+  };
+  const SILENT = 45;
+  const first = await plan(SILENT);
+  add({ id: "54", name: `an heir uses a dormancy plan before the owner was silent for ${SILENT} seconds`, expect: "rejected", error: await attempt(first) });
+  await sleep((SILENT + 10) * 1_000);
+  const sent = await server.sendTransaction(first);
+  if (sent.status === "ERROR") throw new Error(`the plan was refused: ${sent.errorResult?.result.type}`);
+  const res = await server.pollTransaction(sent.hash, { attempts: 30 });
+  if (res.status !== "SUCCESS") throw new Error(`the plan ended as ${res.status}`);
+  add({ id: "54a", name: "after that silence the plan pays everything to the heir", expect: "ok", tx: sent.hash, explorer: explorer(sent.hash), cpu: 0, fee_stroops: `${res.resultXdr.feeCharged}`, tx_bytes: first.toEnvelope().toXdr().length });
+
+  // A second owner, who is alive and well.
+  const second = await freshClient();
+  const a = await server.getAccount(second.payer.publicKey());
+  const p = dormancyPlan({ id: a.accountId(), sequence: a.sequenceNumber(), subentries: 0, balances: [{ amount: "10000.0000000" }] }, 5 / 86_400, heir.publicKey(), PASSPHRASE).tx;
+  p.sign(second.payer);
+  await second.qs.transfer(token, second.payer.publicKey(), heir.publicKey(), XLM, second.payer);
+  await sleep(12_000);
+  add({ id: "54b", name: "a plan is void once the owner has done anything at all", expect: "rejected", error: await attempt(p) });
+}
+
+const stories = { heist, dispute, releases, dormancy };
+const only = process.argv.slice(2);
+const chosen = Object.entries(stories).filter(([k]) => only.length === 0 || only.includes(k));
+const results = await Promise.allSettled(chosen.map(([, f]) => f()));
+const failed = results.filter((r) => r.status === "rejected");
+failed.forEach((r) => console.error(r.reason));
+rows.sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
+if (failed.length === 0 && only.length === 0) {
+  const file = new URL("../proof.json", import.meta.url);
+  const proof = JSON.parse(readFileSync(file, "utf8"));
+  proof.v2 = { generated_at: new Date().toISOString(), contracts, rows };
+  writeFileSync(file, `${JSON.stringify(proof, null, 2)}\n`);
+}
+console.log(`\n${rows.length} steps, ${rows.filter((r) => r.expect !== "ok").length} of them attacks or misuse that failed as required.`);
+if (failed.length > 0) {
+  console.error(`${failed.length} of ${results.length} stories did NOT complete. proof.json was not written.`);
+  process.exit(1);
+}

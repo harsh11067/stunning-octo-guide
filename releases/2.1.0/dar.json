@@ -1,0 +1,20 @@
+{
+  "allowToDeny": [],
+  "allowedByOld": 815,
+  "decisions": 19696,
+  "denyToAllow": [],
+  "new": "09f301254dbaf7b3e6231ff41a4d45024d12e8ead5cd0b1d846b603838ec45da",
+  "old": "6e82dc50cf5aa0efced7bd52c5478900b3a7598cb4a05781bfbbcfd590ba0159",
+  "otherReason": {},
+  "rollbackSafe": true,
+  "states": [
+    "armed",
+    "armed, delays over",
+    "hybrid",
+    "post-quantum",
+    "canary dead",
+    "frozen by guardians",
+    "contested",
+    "signatures voided"
+  ]
+}

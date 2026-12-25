@@ -9,6 +9,7 @@ export class SqliteStore implements Store {
       PRAGMA journal_mode = WAL;
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS vaults (id TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS audit (
         account TEXT NOT NULL, kind TEXT NOT NULL, tx TEXT NOT NULL, ledger INTEGER, data TEXT NOT NULL DEFAULT '',
         at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE (tx, account, kind, data));
@@ -28,6 +29,12 @@ export class SqliteStore implements Store {
   }
   addAccount(id: string) {
     this.#db.prepare("INSERT OR IGNORE INTO accounts VALUES (?)").run(id);
+  }
+  vaults() {
+    return (this.#db.prepare("SELECT id FROM vaults").all() as { id: string }[]).map((r) => r.id);
+  }
+  addVault(id: string) {
+    this.#db.prepare("INSERT OR IGNORE INTO vaults VALUES (?)").run(id);
   }
   audit(e: ChainEvent) {
     const data = "data" in e ? (e.data ?? "") : "";

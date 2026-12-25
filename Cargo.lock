@@ -555,6 +555,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "dar"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "quanta-account-v2",
+ "quanta-tests",
+ "serde_json",
+ "sha2",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "darling"
 version = "0.20.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1099,6 +1111,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b9e0384b61958566e926dc50660321d12159025e767c18e043daf26b70104c39"
 
 [[package]]
+name = "incident-registry"
+version = "0.1.0"
+dependencies = [
+ "quanta-shared",
+ "quanta-shared-v2",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "indexmap"
 version = "1.9.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1574,10 +1595,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "quanta-account-v2"
+version = "0.1.0"
+dependencies = [
+ "quanta-shared",
+ "quanta-shared-v2",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "quanta-factory"
 version = "0.1.0"
 dependencies = [
  "quanta-shared",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "quanta-factory-v2"
+version = "0.1.0"
+dependencies = [
+ "quanta-shared",
+ "quanta-shared-v2",
  "soroban-sdk",
 ]
 
@@ -1589,6 +1628,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "quanta-shared-v2"
+version = "0.1.0"
+dependencies = [
+ "quanta-shared",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "quanta-tests"
 version = "0.1.0"
 dependencies = [
@@ -1596,13 +1643,18 @@ dependencies = [
  "ed25519-dalek",
  "hex",
  "hkdf",
+ "incident-registry",
  "ml-dsa",
  "mldsa-verifier",
  "p256",
  "proptest",
  "quanta-account",
+ "quanta-account-v2",
+ "quanta-factory-v2",
  "quanta-shared",
+ "quanta-shared-v2",
  "quantum-canary",
+ "release-registry",
  "serde_json",
  "sha2",
  "soroban-sdk",
@@ -1716,6 +1768,15 @@ name = "regex-syntax"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
+
+[[package]]
+name = "release-registry"
+version = "0.1.0"
+dependencies = [
+ "quanta-shared",
+ "quanta-shared-v2",
+ "soroban-sdk",
+]
 
 [[package]]
 name = "rfc6979"

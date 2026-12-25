@@ -1,0 +1,6 @@
+19696 decisions, 815 allowed by the old code
+no → yes   0
+yes → no   0
+other reason for a no   0
+storage readable both ways   true
+report hash   9ae072ba80262da11750cd1980cc13cdc8ce6dd094059bbc0c66976ec5badbb6

@@ -971,6 +971,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b9e0384b61958566e926dc50660321d12159025e767c18e043daf26b70104c39"
 
 [[package]]
+name = "incident-registry"
+version = "0.1.0"
+dependencies = [
+ "quanta-shared",
+ "quanta-shared-v2",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "indexmap"
 version = "1.9.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1421,11 +1430,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "quanta-account-v2"
+version = "0.1.0"
+dependencies = [
+ "quanta-shared",
+ "quanta-shared-v2",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "quanta-factory-v2"
+version = "0.1.0"
+dependencies = [
+ "quanta-shared",
+ "quanta-shared-v2",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "quanta-fuzz"
 version = "0.1.0"
 dependencies = [
  "libfuzzer-sys",
  "mldsa-verifier",
+ "quanta-account-v2",
  "quanta-shared",
  "quanta-tests",
  "soroban-sdk",
@@ -1439,18 +1467,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "quanta-shared-v2"
+version = "0.1.0"
+dependencies = [
+ "quanta-shared",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "quanta-tests"
 version = "0.1.0"
 dependencies = [
  "canary-policy",
  "ed25519-dalek",
  "hkdf",
+ "incident-registry",
  "ml-dsa",
  "mldsa-verifier",
  "p256",
  "quanta-account",
+ "quanta-account-v2",
+ "quanta-factory-v2",
  "quanta-shared",
+ "quanta-shared-v2",
  "quantum-canary",
+ "release-registry",
  "sha2",
  "soroban-sdk",
 ]
@@ -1531,6 +1572,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "release-registry"
+version = "0.1.0"
+dependencies = [
+ "quanta-shared",
+ "quanta-shared-v2",
+ "soroban-sdk",
 ]
 
 [[package]]

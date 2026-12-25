@@ -1,0 +1,179 @@
+/**
+ * The Sentinel watches v2 accounts, whose stolen money leaves slowly enough
+ * for somebody to notice. It tells the owner about everything that is waiting,
+ * and does the three things that can't hurt them:
+ *
+ *   freeze   only as a helper the owner appointed, for one day, once a week
+ *   sweep    only as such a helper, and only to the owner's own haven
+ *   pin      what anyone may do when a release breaks the owner's own rules
+ *
+ * Its rules are fixed and simple, and each action names the rule behind it.
+ */
+import { CAN, type Change, type PendingChange, type QueuedPayment, type RescueConfig, type ScheduledRelease, TIERS, type When, objections, reached } from "@quantaswitch/sdk";
+import { type Retry, act } from "./act.ts";
+import type { Alert, Store } from "./types.ts";
+
+export interface VaultState {
+  id: string;
+  config: RescueConfig;
+  queue: QueuedPayment[];
+  pending: PendingChange[];
+  recovery?: { newPkHash: string; ready: When };
+  /** Balances of the tokens in the queue. */
+  balances: Record<string, bigint>;
+  /** What the followed ring is about to run, and how many of the owner's auditors approved it. */
+  release?: { next: ScheduledRelease; approvals: number };
+  liveUntil: number;
+}
+
+export interface VaultChain {
+  now(): Promise<{ secs: bigint; ledger: number }>;
+  vaults(ids: string[]): Promise<VaultState[]>;
+  /** This Sentinel's address, as owners list it among their helpers. */
+  readonly helper: string;
+  /** Each returns the transaction hash. */
+  freeze(account: string): Promise<string>;
+  sweep(account: string, tokens: string[]): Promise<string>;
+  pin(account: string): Promise<string>;
+  extendTtl(account: string): Promise<string>;
+}
+
+export interface Finding {
+  /** Stable, so each finding is reported once. */
+  key: string;
+  severity: Alert["severity"];
+  text: string;
+  action?: "freeze" | "pin" | "sweep";
+}
+
+/** More payments than this waiting for strangers is a burst. */
+const BURST = 4;
+
+const DESCRIBE: Record<Change["tag"], string> = {
+  Haven: "send rescued money to another haven",
+  Trust: "trust a new address",
+  Untrust: "stop trusting an address",
+  Guardians: "replace the guardians",
+  Budget: "raise the instant budget",
+  Canaries: "watch other canaries",
+  Sunset: "let the Ed25519 key live longer",
+  OwnerKey: "replace the owner's key",
+  BreakGlass: "replace the break-glass sheet",
+  Helpers: "change the helpers",
+  ReleasePolicy: "accept more releases",
+  Follow: "follow a release ring",
+  UnpinTo: "run other code",
+};
+/** Changes that decide who ends up with the money. */
+const GRAVE: Change["tag"][] = ["Haven", "OwnerKey", "Guardians", "BreakGlass", "UnpinTo"];
+
+/** Everything worth saying about an account, worst rule first. Pure. */
+export function judge(v: VaultState, now: { secs: bigint; ledger: number }): Finding[] {
+  const out: Finding[] = [];
+  const at = (w: When) => new Date(Number(w.secs) * 1_000).toISOString().slice(0, 16).replace("T", " ") + " UTC";
+  const { config: c } = v;
+  const contested = !reached(c.contested_until, now);
+  const known = (to: string) => to === c.haven || c.trusted.includes(to);
+  const strangers = v.queue.filter((q) => !known(q.to));
+
+  const waiting = new Map<string, bigint>();
+  for (const q of strangers) if (q.tier <= 1) waiting.set(q.token, (waiting.get(q.token) ?? 0n) + q.amount);
+  for (const [token, sum] of waiting)
+    if (sum * 2n > (v.balances[token] ?? 0n))
+      out.push({
+        key: `drain:${v.id}:${token}:${strangers.at(-1)!.id}`,
+        severity: "critical",
+        text: `The Ed25519 key of ${v.id} is moving over half of its ${token} to addresses it doesn't know.`,
+        action: "freeze",
+      });
+  if (strangers.length > BURST)
+    out.push({ key: `burst:${v.id}:${strangers.at(-1)!.id}`, severity: "critical", text: `${v.id} has ${strangers.length} payments to unknown addresses waiting.`, action: "freeze" });
+  if (strangers.length > 0 && v.pending.some((p) => p.change.tag === "Haven"))
+    out.push({ key: `escape:${v.id}`, severity: "critical", text: `${v.id} is changing its haven while money is waiting to leave.`, action: "freeze" });
+
+  for (const q of v.queue)
+    out.push({
+      key: `queued:${v.id}:${q.id}`,
+      severity: known(q.to) ? "warning" : "critical",
+      text: `${v.id}: a payment of ${q.amount} units of ${q.token} to ${q.to} leaves at ${at(q.ready)}. Started by: ${TIERS[q.tier]}. Cancel item ${q.id} if this wasn't you.`,
+    });
+  for (const p of v.pending)
+    out.push({
+      key: `pending:${v.id}:${p.id}`,
+      severity: GRAVE.includes(p.change.tag) ? "critical" : "warning",
+      text: `${v.id} will ${DESCRIBE[p.change.tag]} at ${at(p.ready)}. Started by: ${TIERS[p.tier]}. Cancel item ${p.id} if this wasn't you.`,
+    });
+  if (v.recovery)
+    out.push({
+      key: `recovery:${v.id}:${v.recovery.newPkHash}:${v.recovery.ready.secs}`,
+      severity: "critical",
+      text: `Recovery started on ${v.id}. Veto before ${at(v.recovery.ready)} if this wasn't you.`,
+    });
+  if (contested)
+    out.push({ key: `contested:${v.id}:${c.contested_until.secs}`, severity: "critical", text: `${v.id} is contested: its owner's key and its guardians disagree. Money can only go to the haven.`, action: "sweep" });
+  else if (!reached(c.freeze.until, now))
+    out.push({ key: `frozen:${v.id}:${c.freeze.until.secs}`, severity: "warning", text: `${v.id} is frozen until ${at(c.freeze.until)}.` });
+
+  if (v.release) {
+    const { next, approvals } = v.release;
+    const why = objections(c.release_policy, next, approvals);
+    out.push(
+      why.length > 0
+        ? { key: `refuse:${v.id}:${next.id}`, severity: "critical", text: `${v.id} refuses release ${next.meta.version}: ${why.join("; ")}. It stays on the code it runs.`, action: "pin" }
+        : { key: `release:${v.id}:${next.id}`, severity: "warning", text: `${v.id} will run release ${next.meta.version} from ${at(next.activates)}. Pin the account to stay on today's code.` },
+    );
+  }
+  return out;
+}
+
+export interface SentinelOptions extends Retry {
+  ttlThreshold: number;
+}
+
+export class Sentinel {
+  readonly #chain: VaultChain;
+  readonly #store: Store;
+  readonly #o: SentinelOptions;
+  /** Actions that failed are left alone for a while. */
+  readonly #resting = new Map<string, number>();
+
+  constructor(chain: VaultChain, store: Store, options: Partial<SentinelOptions> = {}) {
+    this.#chain = chain;
+    this.#store = store;
+    this.#o = { retries: 3, retryDelayMs: 2_000, ttlThreshold: 20 * 17_280, ...options };
+  }
+
+  async reconcile(): Promise<void> {
+    const ids = this.#store.vaults();
+    if (ids.length === 0) return;
+    const now = await this.#chain.now();
+    for (const v of await this.#chain.vaults(ids)) {
+      const findings = judge(v, now);
+      for (const { key, severity, text } of findings) this.#store.queueAlert({ key, account: v.id, severity, text });
+      for (const kind of ["freeze", "sweep", "pin"] as const) {
+        const reason = findings.find((f) => f.action === kind);
+        if (reason) await this.#do(kind, v, reason, now);
+      }
+      if (v.liveUntil - now.ledger < this.#o.ttlThreshold) await act(this.#store, this.#o, v.id, "extend", () => this.#chain.extendTtl(v.id));
+    }
+  }
+
+  async #do(kind: "freeze" | "sweep" | "pin", v: VaultState, reason: Finding, now: { secs: bigint; ledger: number }): Promise<void> {
+    const may = v.config.helpers.find((h) => h.who === this.#chain.helper)?.can ?? 0;
+    if (kind === "freeze" && (!(may & CAN.freeze) || !reached(v.config.freeze.until, now) || !reached(v.config.contested_until, now))) return;
+    const tokens = Object.keys(v.balances).filter((t) => v.balances[t]! > 0n);
+    if (kind === "sweep" && (!(may & CAN.sweep) || !v.config.haven || tokens.length === 0)) return;
+    const slot = `${kind}:${v.id}`;
+    if ((this.#resting.get(slot) ?? 0) > Date.now()) return;
+    const run = { freeze: () => this.#chain.freeze(v.id), sweep: () => this.#chain.sweep(v.id, tokens), pin: () => this.#chain.pin(v.id) }[kind];
+    const done = await act(this.#store, this.#o, v.id, kind, run, reason.key);
+    if (!done) this.#resting.set(slot, Date.now() + 10 * 60_000);
+    else
+      this.#store.queueAlert({
+        key: `did:${kind}:${reason.key}`,
+        account: v.id,
+        severity: "critical",
+        text: `Sentinel: ${{ freeze: "froze", sweep: "moved to the haven the money of", pin: "pinned" }[kind]} ${v.id}. Reason: ${reason.text}`,
+      });
+  }
+}

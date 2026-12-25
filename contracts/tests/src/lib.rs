@@ -23,6 +23,8 @@ use std::cell::Cell;
 
 pub use quanta_account::shared;
 
+pub mod v2;
+
 pub const NETWORK: [u8; 32] = [7; 32];
 pub const DELAY: u32 = 100;
 pub const DWELL: u32 = 20;
@@ -396,13 +398,17 @@ impl World {
         args: Vec<Val>,
     ) -> CallResult {
         self.env.set_auths(entries);
-        let r = self.env.try_invoke_contract::<Val, Error>(
-            contract,
-            &Symbol::new(&self.env, func),
-            args,
-        );
+        let r = self.invoke(contract, func, args);
         self.env.set_auths(&[]);
-        match r {
+        r
+    }
+
+    pub fn invoke(&self, contract: &Address, func: &str, args: Vec<Val>) -> CallResult {
+        let func = Symbol::new(&self.env, func);
+        match self
+            .env
+            .try_invoke_contract::<Val, Error>(contract, &func, args)
+        {
             Ok(v) => Ok(v.unwrap()),
             Err(Ok(e)) => Err(Some(e)),
             Err(Err(InvokeError::Contract(c))) => Err(Some(Error::from_contract_error(c))),
@@ -560,11 +566,27 @@ pub fn register_canary(env: &Env, key: &Ed, token: &Address) -> Address {
     env.register(QuantumCanary, canary_args(env, key, token))
 }
 
-/// A contract compiled by `npm run contracts:build`.
+/// A contract compiled by `npm run contracts:build`. With `QUANTA_REBUILD` set it
+/// is compiled first, so that mutation testing also reaches the code that only
+/// runs as Wasm.
 pub fn wasm(name: &str) -> std::vec::Vec<u8> {
-    let path = format!(
-        "{}/../../target/wasm/{name}.wasm",
-        env!("CARGO_MANIFEST_DIR")
-    );
+    static BUILD: std::sync::Once = std::sync::Once::new();
+    let root = format!("{}/../..", env!("CARGO_MANIFEST_DIR"));
+    BUILD.call_once(|| {
+        if std::env::var_os("QUANTA_REBUILD").is_some() {
+            for args in [
+                &["stellar", "contract", "build", "--out-dir", "target/wasm"][..],
+                &["scripts/build-drill.sh"],
+            ] {
+                let s = std::process::Command::new(args[0])
+                    .args(&args[1..])
+                    .current_dir(&root)
+                    .stdout(std::process::Stdio::null())
+                    .status();
+                assert!(s.unwrap().success(), "{args:?}");
+            }
+        }
+    });
+    let path = format!("{root}/target/wasm/{name}.wasm");
     std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}. Run `npm run contracts:build`."))
 }

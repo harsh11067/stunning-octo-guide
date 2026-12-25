@@ -145,3 +145,50 @@ fn every_operation_fits_the_network_limits() {
         assert!(*mem < MAX_MEM / 2, "{name} uses over half the memory limit");
     }
 }
+
+/// The same for v2, whose code is twice the size and whose calls read more.
+#[test]
+fn every_v2_operation_fits_the_network_limits() {
+    use quanta_account_v2::{By, Change};
+    use quanta_tests::v2::{DAY, V2};
+    let v = V2::from_wasm();
+    let mut rows = std::vec::Vec::new();
+    let mut note = |name: &str| {
+        let r = v.env.cost_estimate().resources();
+        rows.push((name.to_string(), r.instructions, r.mem_bytes));
+    };
+    v.pay(v.c(), &v.thief, 1).unwrap();
+    note("v2 spend, C");
+    v.pay(v.p(), &v.thief, 1).unwrap();
+    note("v2 spend, P-65");
+    v.pay(v.cp(), &v.thief, 1).unwrap();
+    note("v2 spend, C+P-65");
+    for _ in 0..quanta_account_v2::MAX_QUEUE {
+        v.queue(v.p(), By::Owner, &v.thief, 1).unwrap();
+    }
+    note("queue_transfer, 16th item");
+    v.advance(DAY / 4);
+    v.open(1).unwrap();
+    note("execute_queued, full queue");
+    v.propose(v.cp(), By::Owner, Change::Haven(v.thief.clone()))
+        .unwrap();
+    note("propose, C+P");
+    v.guarded(&[0, 1], "cancel", (v.by_guardians(&[0, 1]), 2u64))
+        .unwrap();
+    note("cancel by 2 guardians");
+    v.recover(&[0, 1], &Pq::new(3), None).unwrap();
+    note("v2 recovery_initiate (2 guardians)");
+    let tokens = vec![&v.env, v.token(), v.w.other_token.clone()];
+    v.as_helper("sweep_to_haven", (v.by_helper(), tokens))
+        .unwrap();
+    note("sweep_to_haven, helper, 2 tokens");
+    v.own(v.p(), "stop", (By::Owner,)).unwrap();
+    note("stop, P-65, full queue");
+    v.breakglass(&v.sheet, &Pq::new(4), &Wots::new(6)).unwrap();
+    note("v2 breakglass_rotate");
+    for (name, cpu, mem) in &rows {
+        println!("{name:<42} {cpu:>12} {:>5}% {mem:>11}", cpu * 100 / MAX_CPU);
+        assert!(*cpu < MAX_CPU / 2, "{name} uses over half the CPU limit");
+        assert!(*mem < MAX_MEM / 2, "{name} uses over half the memory limit");
+    }
+}

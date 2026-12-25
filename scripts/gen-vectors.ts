@@ -2,7 +2,7 @@
 import { writeFileSync } from "node:fs";
 import { ml_dsa44, ml_dsa65, ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import { Keypair, StrKey, hash } from "@stellar/stellar-sdk";
-import { AUTH_CONTEXT, DEMO_STRING, NUMS_DST, NUMS_MESSAGE, OZ_CONTEXT, P256_DST, P256_MESSAGE, demoKey, demoP256, numsPoint, p256Point, POP_CONTEXT, popMessage, PqKey, specs, toHex, type QuantaSig, utf8, WotsKey } from "../packages/sdk/src/index.ts";
+import { AUTH_CONTEXT, By, DEMO_STRING, NUMS_DST, NUMS_MESSAGE, OZ_CONTEXT, P256_DST, P256_MESSAGE, demoKey, demoP256, envelopeMessage, guardianCommitment, numsPoint, p256Point, POP_CONTEXT, popMessage, PqKey, RESCUE_CONTEXT, specs, toHex, type QuantaSig, utf8, WotsKey } from "../packages/sdk/src/index.ts";
 
 const fill = (n: number, len = 32) => new Uint8Array(len).fill(n);
 const passphrase = "QuantaSwitch test vectors";
@@ -43,12 +43,38 @@ const signatures: Record<string, QuantaSig> = {
 };
 const scval = Object.fromEntries(Object.entries(signatures).map(([k, v]) => [k, toHex(specs.account.nativeToScVal(v, type).toXdr())]));
 
+/** What a v2 account signs, stores and is told. */
+const rescue = {
+  envelopes: ([[0, 0n], [1, 1_800_000_060n], [0xffffffff, 2n ** 64n - 1n]] as const).map(([epoch, expiresAt]) => {
+    const message = envelopeMessage(payload, epoch, expiresAt);
+    return {
+      epoch,
+      expires_at: `${expiresAt}`,
+      message: toHex(message),
+      signature: toHex(schemes[65].sign(message, schemes[65].keygen(fill(65)).secretKey, { context: RESCUE_CONTEXT, extraEntropy: false })),
+      scval: toHex(
+        specs.rescue
+          .nativeToScVal({ epoch, expires_at: expiresAt, inner: signatures.Hybrid }, specs.rescue.getFunc("__check_auth").inputs[1]!.type)
+          .toXdr(),
+      ),
+    };
+  }),
+  guardians: [account, StrKey.encodeEd25519PublicKey(fill(8))].map((guardian, i) => ({ guardian, salt: toHex(fill(i)), commitment: toHex(guardianCommitment({ guardian, salt: fill(i) })) })),
+  by: Object.fromEntries(
+    Object.entries({ classical: By.classical, owner: By.owner, anyone: By.anyone, helper: By.helper(account), guardians: By.guardians([{ guardian: account, salt: fill(1) }]) }).map(([k, by]) => [
+      k,
+      toHex(specs.rescue.funcArgsToScVals("freeze", { by })[0]!.toXdr()),
+    ]),
+  ),
+};
+
 const out = {
   network_id: toHex(hash(utf8(passphrase))),
   account,
   mldsa,
   wots,
   scval,
+  rescue,
   nums: { message: NUMS_MESSAGE, dst: NUMS_DST, point: toHex(numsPoint()) },
   nums_p256: { message: P256_MESSAGE, dst: P256_DST, point: toHex(p256Point()) },
   demo: { message: DEMO_STRING, public_key: toHex(demoKey().rawPublicKey()), p256_public_key: toHex(demoP256.publicKey()), p256_signature: toHex(demoP256.sign(payload)) },

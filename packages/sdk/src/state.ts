@@ -85,11 +85,27 @@ export async function readAccounts(server: rpc.Server, ids: string[]): Promise<A
   return [...states.values()].map((s) => ({ ...s, recovery: recoveries.get(s.id) }));
 }
 
+/** Where a v2 account keeps its queue and its pending changes. */
+export const rescueKeys = (id: string): xdr.LedgerKey[] => ["Queue", "Pending"].map((k) => persistent(id, [xdr.ScVal.scvSymbol(k)]));
+
+/** The entry behind a CAP-85 tag: which code everyone who follows it runs. */
+export const executableTagKey = (ref: xdr.ContractExecutableExternalRef): xdr.LedgerKey =>
+  xdr.LedgerKey.contractData(
+    new xdr.LedgerKeyContractData({ contract: ref.executableOwner, key: xdr.ScVal.scvExecutableTag(ref.tag), durability: xdr.ContractDataDurability.persistent }),
+  );
+
 /** The wasm hash a contract runs (hex), "asset" for a SAC, or `undefined`. */
 export async function executableOf(server: rpc.Server, id: string): Promise<string | undefined> {
   const { entries } = await server.getLedgerEntries(new Contract(id).getFootprint());
   const data = entries[0]?.val;
   if (data?.type !== "contractData" || data.contractData.val.type !== "scvContractInstance") return undefined;
   const exe = data.contractData.val.instance.executable;
-  return exe.type === "contractExecutableWasm" ? toHex(exe.wasmHash.toBytes()) : "asset";
+  switch (exe.type) {
+    case "contractExecutableWasm":
+      return toHex(exe.wasmHash.toBytes());
+    case "contractExecutableExternalRef":
+      return toHex(new Uint8Array(await server.getExternalRefWasmHash(exe.externalRef)));
+    default:
+      return "asset";
+  }
 }

@@ -15,6 +15,7 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4"
 soroban-sdk = { version = "=30.1.0", features = ["testutils"] }
 quanta-tests = { path = "../contracts/tests" }
+quanta-account-v2 = { path = "../contracts/quanta-account-v2" }
 quanta-shared = { path = "../contracts/shared" }
 mldsa-verifier = { path = "../contracts/mldsa-verifier" }
 
@@ -35,6 +36,13 @@ bench = false
 [[bin]]
 name = "wots"
 path = "fuzz_targets/wots.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rescue_auth"
+path = "fuzz_targets/rescue_auth.rs"
 test = false
 doc = false
 bench = false

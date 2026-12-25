@@ -1,0 +1,16 @@
+--- 2.0.0
++++ 2.2.0-drill
+@@ -480,13 +480,6 @@
+     pub pk_hash: soroban_sdk::BytesN<32>,
+     pub haven: Option<soroban_sdk::Address>,
+ }
+-#[soroban_sdk::contractevent(topics = ["qs2", "spent"], data_format = "vec")]
+-#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
+-pub struct Spent {
+-    pub token: soroban_sdk::Address,
+-    pub amount: i128,
+-    pub remaining: i128,
+-}
+ #[soroban_sdk::contractevent(topics = ["qs2", "swept"], data_format = "vec")]
+ #[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
+ pub struct Swept {

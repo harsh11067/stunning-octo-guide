@@ -3,7 +3,7 @@
  * attacks are really submitted and must fail on chain with the exact error
  * named here. Writes proof.json. Needs no secrets and no local setup.
  */
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { Account, Address, Keypair, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import {
   type ArmParams,
@@ -137,6 +137,14 @@ class Story {
   }
 }
 
+/** Last ledger in which a signed call is good. */
+const expiryOf = ({ auth: [entry] }: AuthorizedCall): number => {
+  const c = entry!.credentials;
+  if (c.type === "sorobanCredentialsAddressV2") return c.addressV2.signatureExpirationLedger;
+  if (c.type === "sorobanCredentialsAddress") return c.address.signatureExpirationLedger;
+  throw new Error("this call has no expiry");
+};
+
 /** Rows 1–12: Classical → Armed → Hybrid → PostQuantum. */
 async function ceremony() {
   const s = await Story.start();
@@ -182,6 +190,10 @@ async function ceremony() {
   const call = await s.signSpend(1n, s.p);
   ok("12a", "PostQuantum: ML-DSA-65 spends 1 XLM", await s.qs.submitter.submit(call));
   await s.fails("12", "replay of that exact signed authorization", "NonceUsed", call);
+
+  const late = await s.qs.authorize(token, "transfer", s.args(1n), { signers: { [s.acct.id]: s.p }, validFor: 2 });
+  await waitForLedger(expiryOf(late) + 1);
+  await s.fails("12b", "a genuine signature that was never used, after it expired", "AuthorizationExpired", late);
 }
 
 /** Rows 13–14: post-quantum guardians, the veto and the delay. */
@@ -289,8 +301,11 @@ failed.forEach((r) => console.error(r.reason));
 
 rows.sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
 if (failed.length === 0) {
-  const proof = { network: "testnet", passphrase: PASSPHRASE, generated_at: new Date().toISOString(), contracts, rows };
-  writeFileSync(new URL("../proof.json", import.meta.url), `${JSON.stringify(proof, null, 2)}\n`);
+  const file = new URL("../proof.json", import.meta.url);
+  // v2 has its own demo, whose part of the file stays as it is.
+  const { v2 } = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { v2?: unknown }) : {};
+  const proof = { network: "testnet", passphrase: PASSPHRASE, generated_at: new Date().toISOString(), contracts, rows, v2 };
+  writeFileSync(file, `${JSON.stringify(proof, null, 2)}\n`);
 }
 console.log(`\n${rows.length} transactions, ${rows.filter((r) => r.expect === "fail").length} of them attacks that failed as required.`);
 if (failed.length > 0) {

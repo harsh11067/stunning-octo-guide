@@ -1,5 +1,7 @@
+import { act } from "./act.ts";
 import type { Alert, AlertSink, Chain, Store } from "./types.ts";
 
+export * from "./sentinel.ts";
 export * from "./types.ts";
 
 export interface Options {
@@ -15,6 +17,8 @@ export interface Options {
    * key they hold, so only these justify saying that Ed25519 is broken.
    */
   trustedCanaries: string[];
+  /** Looks after the v2 accounts in the same store. */
+  sentinel?: { reconcile(): Promise<void> };
 }
 export const DEFAULTS: Options = {
   ttlThreshold: 20 * 17_280,
@@ -45,8 +49,13 @@ export class Watchtower {
 
   async tick(): Promise<void> {
     await this.ingest();
-    await this.reconcile();
-    await this.#deliver();
+    // Whatever fails, the alerts raised so far still go out.
+    try {
+      await this.reconcile();
+      await this.#o.sentinel?.reconcile();
+    } finally {
+      await this.#deliver();
+    }
   }
 
   /** Reads all events since the last tick, and says so if some are gone. */
@@ -68,6 +77,7 @@ export class Watchtower {
       const page = await this.#chain.events(cursor ?? from, this.#o.pageLimit);
       for (const e of page.events) {
         if (e.kind === "account_created") this.#store.addAccount(e.account);
+        else if (e.kind === "vault_created") this.#store.addVault(e.account);
         else this.#store.audit(e);
       }
       if (page.scannedTo >= latestLedger && page.events.length < this.#o.pageLimit) break;
@@ -117,19 +127,8 @@ export class Watchtower {
   }
 
   /** One failing account must not stop the others from being protected. */
-  async #act(account: string, what: string, run: () => Promise<string>): Promise<void> {
-    let error: unknown;
-    for (let i = 0; i < this.#o.retries; i++) {
-      if (i > 0) await new Promise((r) => setTimeout(r, this.#o.retryDelayMs * i));
-      try {
-        this.#store.audit({ kind: what, account, tx: await run() });
-        return;
-      } catch (e) {
-        error = e;
-      }
-    }
-    const day = Math.floor(Date.now() / 86_400_000);
-    this.#alert({ key: `failed:${what}:${account}:${day}`, account, severity: "critical", text: `Could not ${what} ${account}: ${error}` });
+  #act(account: string, what: string, run: () => Promise<string>): Promise<boolean> {
+    return act(this.#store, this.#o, account, what, run);
   }
 
   #alert(a: Alert): void {

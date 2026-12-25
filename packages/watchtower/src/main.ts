@@ -2,9 +2,10 @@ import { readFileSync } from "node:fs";
 import { QuantaSwitch } from "@quantaswitch/sdk";
 import { Keypair, Networks } from "@stellar/stellar-sdk";
 import { RpcChain } from "./chain.ts";
-import { type AlertSink, Watchtower } from "./index.ts";
+import { type AlertSink, Sentinel, Watchtower } from "./index.ts";
 import { consoleSink, telegram, webhook } from "./sinks.ts";
 import { SqliteStore } from "./store.ts";
+import { RpcVaults } from "./vaults.ts";
 
 const env = process.env;
 const deployments = JSON.parse(readFileSync(new URL("../../../deployments.json", import.meta.url), "utf8"));
@@ -21,7 +22,12 @@ if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) sinks.push(telegram(env.TELE
 
 const store = new SqliteStore(env.WATCHTOWER_DB ?? "watchtower.sqlite");
 for (const id of env.WATCH_ACCOUNTS?.split(",") ?? []) store.addAccount(id.trim());
-const tower = new Watchtower(new RpcChain(qs, payer, deployments.factory), store, sinks, {
+for (const id of env.WATCH_VAULTS?.split(",") ?? []) store.addVault(id.trim());
+const chain = new RpcChain(qs, payer, deployments.factory, deployments.v2?.factory);
+const vaults = new RpcVaults(qs, payer, [deployments.native_token], (id) => chain.extendTtl(id));
+console.log(`Owners who name ${vaults.helper} as a helper let this Sentinel freeze or rescue their account`);
+const tower = new Watchtower(chain, store, sinks, {
+  sentinel: new Sentinel(vaults, store),
   trustedCanaries: [deployments.canary_ed25519, deployments.canary_p256],
 });
 

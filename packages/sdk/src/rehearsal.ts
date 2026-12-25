@@ -17,7 +17,8 @@ import {
 } from "@stellar/stellar-sdk";
 import { fromHex, toHex, utf8 } from "./bytes.ts";
 import { type AuthorizedCall, type QuantaSwitch, type QuantumCanary, type TxResult, buildTx, sendAndWait, specs, txFailure } from "./client.ts";
-import { ACCOUNT_ERRORS, parseError } from "./errors.ts";
+import { ACCOUNT_ERRORS, type ErrorNames, parseError } from "./errors.ts";
+import { executableTagKey } from "./state.ts";
 
 /** Creates a contract from code that is already on chain. Returns its address. */
 export function createContract(qs: QuantaSwitch, wasmHash: Uint8Array, constructorArgs: xdr.ScVal[]): Promise<TxResult> {
@@ -60,8 +61,11 @@ async function contractKeys(server: rpc.Server, id: string): Promise<xdr.LedgerK
   const data = entries[0]?.val;
   if (data?.type !== "contractData" || data.contractData.val.type !== "scvContractInstance") return [instance];
   const exe = data.contractData.val.instance.executable;
-  if (exe.type !== "contractExecutableWasm") return [instance];
-  return [instance, xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: exe.wasmHash }))];
+  const code = (hash: xdr.Hash) => xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash }));
+  if (exe.type === "contractExecutableWasm") return [instance, code(exe.wasmHash)];
+  if (exe.type !== "contractExecutableExternalRef") return [instance];
+  const hash = new xdr.Hash(await server.getExternalRefWasmHash(exe.externalRef));
+  return [instance, executableTagKey(exe.externalRef), code(hash)];
 }
 
 /** The call would succeed, so there is no refusal to land. */
@@ -78,7 +82,7 @@ export interface RefusalOptions {
   keys?: xdr.LedgerKey[];
   /** Entries it writes before the refusal, such as a session's spending. */
   writes?: xdr.LedgerKey[];
-  names?: Map<number, string>;
+  names?: ErrorNames;
   /** Stop before sending anything unless the refusal has this error code. */
   expect?: string;
 }
@@ -94,7 +98,7 @@ export async function landRefusal(
   passphrase: string,
   payer: Keypair,
   call: AuthorizedCall,
-  { touches = [], keys = [], writes = [], names = ACCOUNT_ERRORS, expect }: RefusalOptions = {},
+  { touches = [], keys = [], writes = [], names = call.names ?? ACCOUNT_ERRORS, expect }: RefusalOptions = {},
 ): Promise<{ hash: string; error: string }> {
   const raw = buildTx(await server.getAccount(payer.publicKey()), passphrase, call);
   const sim = await server.simulateTransaction(raw, undefined, call.auth.length ? "enforce" : undefined);

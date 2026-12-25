@@ -12,9 +12,19 @@ import {
   rpc,
   xdr,
 } from "@stellar/stellar-sdk";
-import { ACCOUNT_ERRORS, CANARY_ERRORS, QuantaError, parseError } from "./errors.ts";
+import { ACCOUNT_ERRORS, CANARY_ERRORS, type ErrorNames, QuantaError, parseError } from "./errors.ts";
 import type { PqKey, PqKeyRef, PqSignature, Signer } from "./keys.ts";
-import { ACCOUNT_SPEC, CANARY_SPEC, FACTORY_SPEC, POLICY_SPEC, VERIFIER_SPEC } from "./specs.generated.ts";
+import {
+  ACCOUNT_SPEC,
+  CANARY_SPEC,
+  FACTORY_SPEC,
+  INCIDENTS_SPEC,
+  POLICY_SPEC,
+  RELEASES_SPEC,
+  RESCUE_FACTORY_SPEC,
+  RESCUE_SPEC,
+  VERIFIER_SPEC,
+} from "./specs.generated.ts";
 
 export const specs = {
   account: new contract.Spec(ACCOUNT_SPEC),
@@ -22,6 +32,10 @@ export const specs = {
   factory: new contract.Spec(FACTORY_SPEC),
   policy: new contract.Spec(POLICY_SPEC),
   verifier: new contract.Spec(VERIFIER_SPEC),
+  rescue: new contract.Spec(RESCUE_SPEC),
+  rescueFactory: new contract.Spec(RESCUE_FACTORY_SPEC),
+  releases: new contract.Spec(RELEASES_SPEC),
+  incidents: new contract.Spec(INCIDENTS_SPEC),
 };
 
 export interface SpendLimit {
@@ -60,6 +74,8 @@ export interface AuthorizedCall {
   auth: xdr.SorobanAuthorizationEntry[];
   /** Resources seen while recording. They don't include `__check_auth`. */
   recorded?: xdr.SorobanTransactionData;
+  /** Error names of the contract called, if it isn't a v1 account. */
+  names?: ErrorNames;
 }
 
 /** Pays the fee and puts a call on chain. */
@@ -79,7 +95,7 @@ export interface TxResult {
 }
 
 /** Signs for a custom account of another kind, in that account's own format. */
-export type ForeignSigner = (payload: Uint8Array) => xdr.ScVal;
+export type ForeignSigner = (payload: Uint8Array) => xdr.ScVal | Promise<xdr.ScVal>;
 
 export interface CallOptions {
   /** Signers for each account that must authorize. */
@@ -92,14 +108,14 @@ const signatureType = specs.account.getFunc("__check_auth").inputs[1]!.type;
 
 const ok = (
   sim: rpc.Api.SimulateTransactionResponse,
-  names: Map<number, string>,
+  names: ErrorNames,
 ): rpc.Api.SimulateTransactionSuccessResponse => {
   if (rpc.Api.isSimulationError(sim)) throw parseError(sim.error, sim.events, names);
   return sim as rpc.Api.SimulateTransactionSuccessResponse;
 };
 
 /** `Result` returns arrive wrapped. An error would have failed the simulation. */
-const unwrap = (v: unknown): unknown => (v instanceof contract.Ok ? v.unwrap() : v);
+export const unwrap = (v: unknown): unknown => (v instanceof contract.Ok ? v.unwrap() : v);
 
 export class QuantaSwitch {
   readonly server: rpc.Server;
@@ -130,17 +146,17 @@ export class QuantaSwitch {
   }
 
   /** Simulates without sending, and returns the raw result. */
-  async read(id: string, fn: string, args: xdr.ScVal[], names = ACCOUNT_ERRORS): Promise<xdr.ScVal> {
+  async read(id: string, fn: string, args: xdr.ScVal[], names: ErrorNames = ACCOUNT_ERRORS): Promise<xdr.ScVal> {
     const func = invocation(id, fn, args);
     const sim = ok(await this.server.simulateTransaction(this.#tx({ func, auth: [] })), names);
     return sim.result!.retval;
   }
 
   /** Finds out which authorizations a call needs, without signing any. */
-  async prepare(id: string, fn: string, args: xdr.ScVal[], names = ACCOUNT_ERRORS): Promise<AuthorizedCall & { ledger: number }> {
+  async prepare(id: string, fn: string, args: xdr.ScVal[], names: ErrorNames = ACCOUNT_ERRORS): Promise<AuthorizedCall & { ledger: number }> {
     const func = invocation(id, fn, args);
     const sim = ok(await this.server.simulateTransaction(this.#tx({ func, auth: [] })), names);
-    return { func, auth: sim.result?.auth ?? [], recorded: sim.transactionData.build(), ledger: sim.latestLedger };
+    return { func, auth: sim.result?.auth ?? [], recorded: sim.transactionData.build(), ledger: sim.latestLedger, names };
   }
 
   /** Signs one entry of a prepared call. It stays valid until ledger `until`. */
@@ -167,7 +183,7 @@ export class QuantaSwitch {
     fn: string,
     args: xdr.ScVal[],
     { signers = {}, validFor = 60 }: CallOptions = {},
-    names = ACCOUNT_ERRORS,
+    names: ErrorNames = ACCOUNT_ERRORS,
   ): Promise<AuthorizedCall> {
     const { func, auth, recorded, ledger } = await this.prepare(id, fn, args, names);
     const signed = await Promise.all(
@@ -179,7 +195,7 @@ export class QuantaSwitch {
         return this.signEntry(entry, signer, ledger + validFor);
       }),
     );
-    return { func, auth: signed, recorded };
+    return { func, auth: signed, recorded, names };
   }
 
   async invoke(
@@ -187,7 +203,7 @@ export class QuantaSwitch {
     fn: string,
     args: xdr.ScVal[],
     options?: CallOptions,
-    names = ACCOUNT_ERRORS,
+    names: ErrorNames = ACCOUNT_ERRORS,
   ): Promise<TxResult> {
     return this.submitter.submit(await this.authorize(id, fn, args, options, names));
   }
@@ -300,22 +316,22 @@ export class FeeAccount implements Submitter {
     // Runs `__check_auth` for real, so its cost is part of the budget and a bad
     // authorization fails here instead of on chain.
     const mode = call.auth.length > 0 || this.#options.strict ? "enforce" : undefined;
-    const sim = ok(await this.server.simulateTransaction(raw, undefined, mode), ACCOUNT_ERRORS);
+    const sim = ok(await this.server.simulateTransaction(raw, undefined, mode), call.names ?? ACCOUNT_ERRORS);
     const tx = rpc.assembleTransaction(raw, sim).build();
     const { maxFee } = this.#options;
     if (maxFee !== undefined && BigInt(tx.fee) > maxFee)
       throw new QuantaError("FeeTooHigh", `the fee of ${tx.fee} stroops is above the limit of ${maxFee}`);
-    return this.send(tx);
+    return this.send(tx, call.names);
   }
 
-  async send(unsigned: Transaction): Promise<TxResult> {
+  async send(unsigned: Transaction, names?: ErrorNames): Promise<TxResult> {
     let tx = unsigned;
     if (this.#key instanceof Keypair) tx.sign(this.#key);
     else tx = await this.#key.sign(unsigned);
     // A wallet may only add a signature. Anything else changes the hash.
     if (hex(tx.hash()) !== hex(unsigned.hash())) throw new Error("the wallet returned a different transaction");
     const res = await sendAndWait(this.server, tx);
-    if (res.status !== "SUCCESS") throw txFailure(res, tx);
+    if (res.status !== "SUCCESS") throw txFailure(res, tx, names);
     return {
       hash: hex(tx.hash()),
       value: res.returnValue,
@@ -357,7 +373,7 @@ export async function sendAndWait(
 export function txFailure(
   res: rpc.Api.GetFailedTransactionResponse,
   tx: Transaction,
-  names = ACCOUNT_ERRORS,
+  names: ErrorNames = ACCOUNT_ERRORS,
 ): QuantaError {
   return parseError(`transaction ${hex(tx.hash())} failed`, res.diagnosticEventsXdr ?? [], names);
 }

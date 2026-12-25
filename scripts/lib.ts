@@ -21,6 +21,23 @@ export const WASM = {
 } as const;
 export type Wasm = keyof typeof WASM;
 
+/** The v2 contracts. They are deployed and checked apart from v1. */
+export const WASM_V2 = {
+  account: "target/wasm/quanta_account_v2.wasm",
+  factory: "target/wasm/quanta_factory_v2.wasm",
+  registry: "target/wasm/release_registry.wasm",
+  incidents: "target/wasm/incident_registry.wasm",
+  drill_2_1: "target/wasm/drill/quanta_account_v2_1.wasm",
+  drill_evil: "target/wasm/drill/quanta_account_v2_evil.wasm",
+} as const;
+export type WasmV2 = keyof typeof WASM_V2;
+export interface DeploymentsV2 {
+  deployed_at: string;
+  factory: string;
+  incidents: string;
+  wasm: Record<WasmV2, string>;
+}
+
 export interface Deployments {
   network: "testnet";
   deployed_at: string;
@@ -35,6 +52,7 @@ export interface Deployments {
   oz_ed25519_verifier: string;
   /** SHA-256 of each contract's code. */
   wasm: Record<Wasm, string>;
+  v2?: DeploymentsV2;
 }
 
 export function loadDeployments(): Deployments {
@@ -43,6 +61,12 @@ export function loadDeployments(): Deployments {
 }
 export const saveDeployments = (d: Deployments) =>
   writeFileSync(DEPLOYMENTS, `${JSON.stringify(d, null, 2)}\n`);
+
+export function loadV2(): DeploymentsV2 {
+  const { v2 } = loadDeployments();
+  if (!v2) throw new Error("deployments.json has no v2 section: run `npm run deploy:v2`");
+  return v2;
+}
 
 /** A client paid for by a fresh Friendbot-funded key. No secrets needed. */
 export async function freshClient(): Promise<{ qs: QuantaSwitch; payer: Keypair }> {

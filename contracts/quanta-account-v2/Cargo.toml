@@ -1,0 +1,20 @@
+[package]
+name = "quanta-account-v2"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[features]
+# Builds for the Release Guard drill. Never part of a real release.
+release-2-1 = []
+drill-evil = []
+
+[dependencies]
+soroban-sdk = { workspace = true, features = ["hazmat-address"] }
+quanta-shared = { workspace = true }
+quanta-shared-v2 = { workspace = true }

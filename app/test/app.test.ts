@@ -1,3 +1,4 @@
+import { createDecipheriv, hkdfSync, scryptSync } from "node:crypto";
 import { WotsKey, toHex } from "@quantaswitch/sdk";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -61,6 +62,29 @@ test("the vault opens with its password only, and stores no key in the clear", a
   expect(again.secrets).toEqual(v.secrets);
   expect(toHex(again.pq.ref.pk_hash)).toBe(toHex(v.pq.ref.pk_hash));
   await expect(Vault.create("another password")).rejects.toThrow("already holds an account");
+}, 20_000);
+
+/** Reads the stored blob with Node's OpenSSL instead of the app's own code. */
+test("what is stored is AES-256-GCM under scrypt, with a new nonce for every save", async () => {
+  const v = await Vault.create("correct horse battery");
+  const blob = () => JSON.parse([...disk.values()][0]!) as Record<"salt" | "iv" | "data", string>;
+  const first = blob();
+  const { salt, iv, data } = first;
+  const bytes = (h: string) => Buffer.from(h, "hex");
+  const master = scryptSync("correct horse battery", bytes(salt), 32, { N: 2 ** 16, r: 8, p: 1, maxmem: 2 ** 27 });
+  const key = Buffer.from(hkdfSync("sha256", master, bytes(salt), "quantaswitch/vault/v1", 32));
+  const box = createDecipheriv("aes-256-gcm", key, bytes(iv)).setAuthTag(bytes(data).subarray(-16));
+  const plain = Buffer.concat([box.update(bytes(data).subarray(0, -16)), box.final()]).toString();
+  expect(JSON.parse(plain)).toEqual(v.secrets);
+
+  await v.save();
+  expect(blob().iv).not.toBe(iv);
+  expect(blob().data).not.toBe(data);
+  for (const field of ["salt", "iv", "data"] as const) {
+    const bad = first[field];
+    disk.set([...disk.keys()][0]!, JSON.stringify({ ...first, [field]: (bad[0] === "0" ? "1" : "0") + bad.slice(1) }));
+    await expect(Vault.open("correct horse battery"), field).rejects.toThrow("Wrong password.");
+  }
 }, 20_000);
 
 test("a changed vault doesn't open", async () => {
