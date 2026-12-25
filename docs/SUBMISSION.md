@@ -59,7 +59,7 @@ Node ≥ 22.13 is enough. No secrets and no wallet are needed.
 | Contracts are live, with IDs | [readme](../readme.md#deployed-contracts-testnet), [`deployments.json`](../deployments.json) |
 | 34 demo transactions on testnet, 11 of them attacks that fail with the expected error | [readme](../readme.md#what-the-demo-proves), [`proof.json`](../proof.json) |
 | Nobody knows the canary keys | `npm run verify`, or the Canary page |
-| 105 contract tests, 75 TypeScript tests, 15 browser tests | [TESTING.md](./TESTING.md) |
+| 105 contract tests, 84 TypeScript tests, 19 browser tests | [TESTING.md](./TESTING.md) |
 | Every cell of the authorization table is tested | [`architecture.md`](../architecture.md) §2.5, `contracts/tests/tests/suite/matrix.rs` |
 | Mutation testing: two runs planted 303 and 68 bugs that compile. All are caught, after we added tests for the 25 missed at first | [TESTING.md](./TESTING.md#mutation-testing) |
 | Fuzzing: three targets, nothing found | [TESTING.md](./TESTING.md#fuzzing) |
@@ -86,7 +86,7 @@ Node ≥ 22.13 is enough. No secrets and no wallet are needed.
 - No audit and no Mainnet deployment. Don't use it with real money.
 - Only the account's own authorization is post-quantum. Fee payers and Stellar's consensus still use Ed25519.
 - A canary notices only an attacker who claims the bounty. A silent one can take up to the daily Ed25519 allowance.
-- Passkeys are tested with Chrome's virtual authenticator, not with a physical device. Firefox and Safari are untested.
+- Passkeys, on this device or on a phone, are tested with Chrome's virtual authenticators, not with physical devices. Firefox and Safari are untested.
 - The packages aren't on npm.
 
 The full list is in the [readme](../readme.md#honest-limits).

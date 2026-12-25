@@ -70,7 +70,7 @@ Press **My account → Create a test account**, or **Connect wallet** to bring a
 | **Proof** | The demo's transactions, checked again from your browser against Horizon |
 | **My account** | The ceremony, payments, attacks and the switch |
 
-The page talks to Stellar RPC, Horizon and Friendbot directly. We run no server for it. Keys stay in the browser, encrypted with a password or derived from a passkey.
+The page talks to Stellar RPC, Horizon and Friendbot directly. We run no server for it. Keys stay in the browser. They are encrypted with a password, or derived from a passkey: this device's, or one on your phone that you use by scanning a QR code.
 
 Or from the command line:
 
@@ -219,7 +219,7 @@ Full design: [`architecture.md`](./architecture.md).
 - ML-DSA (FIPS 204) is young. The break-glass path is hash-based for that reason.
 - The CLI keeps testnet keys unencrypted in `.quanta/`, readable only by you.
 - **The web app is a testnet tool.** Whoever can run code in the page while it is unlocked can use the keys. It pays fees from its own Friendbot account, not through the sponsor.
-- **Only partly tested:** passkeys are tested with Chrome's virtual authenticator, not with physical devices. The wallet connection is tested with the real extension, version 5.55.0, in Chromium on Linux. Other browsers, the mobile app and hardware wallets are untested.
+- **Only partly tested:** passkeys, on this device or on a phone, are tested with Chrome's virtual authenticators, not with physical devices. The wallet connection is tested with the real extension, version 5.55.0, in Chromium on Linux. Other browsers, the mobile app and hardware wallets are untested.
 - **Guardians with a classic `G…` address** can't sign on the Recovery page. They need the SDK, and they stop counting after Q-Day.
 - **Not finished:** the packages aren't on npm, and there is no Mainnet deployment.
 

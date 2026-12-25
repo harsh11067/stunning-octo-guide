@@ -19,7 +19,7 @@ cargo fmt --all --check && cargo clippy --all-targets -- -D warnings
 npm run contracts:build && npm run contracts:test   # some tests load the compiled wasm
 npm run typecheck && npm test
 npm run docs:render                                 # after proof.json changes
-npm run app:test -- story pages wallet scene               # add `chain live` for the testnet flows
+npm run app:test -- story pages passkey wallet scene               # add `chain live` for the testnet flows
 ```
 
 ## Know before editing

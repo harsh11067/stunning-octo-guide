@@ -9,8 +9,8 @@
 | OpenZeppelin adapter against OpenZeppelin's own account and verifier | `suite/oz.rs`, code in `contracts/tests/oz` | canary trip, thresholds, wrong keys, unusable setups |
 | Compiled wasm, not only native code | `suite/wasm.rs` | factory, address binding, costs |
 | Mutation testing | see below | all viable mutants caught, 303 and 68 |
-| SDK, sponsor, watchtower, radar, CLI, app | `packages/*/test`, `app/test` | 75 tests pass |
-| Web app in Chromium, production build | `app/e2e`: `story`, `pages`, `scene` | 6 tests pass. Every page is also checked with axe-core and at phone width |
+| SDK, sponsor, watchtower, radar, CLI, app | `packages/*/test`, `app/test` | 84 tests pass |
+| Web app in Chromium, production build | `app/e2e`: `story`, `pages`, `scene`, `passkey` | 10 tests pass. Every page is also checked with axe-core and at phone width |
 | Web app on testnet: ceremony, attacks, Q-Day, recovery sheet, passkey, guardians with veto, Radar, canaries, live events, proof | `app/e2e`: `chain`, `live` | 7 tests pass |
 | Web app with the real Freighter/Varial extension on testnet | `app/e2e/wallet.spec.ts`, see below | passes with version 5.55.0 |
 | Fuzzing | `fuzz`, see below | 3 targets, nothing found |
@@ -74,6 +74,6 @@ cargo mutants -j3 --package quanta-account --package quanta-shared --package qua
 
 - NIST ACVP vectors. The ML-DSA vectors are ours; three independent implementations agree on them.
 - A local-network integration run. Integration is tested on testnet instead.
-- The app with a physical passkey, or in Firefox and Safari. The wallet connection with a hardware wallet or the wallet's mobile app. CI leaves out the app's testnet tests, because Friendbot limits how often they can run.
+- The app with a physical passkey, or in Firefox and Safari. The passkey tests use Chrome's virtual authenticators, told to stay silent, to lack PRF, or to act as a phone. On the one Windows 11 PC where a real one was tried, Windows never answered the request. The app had no time limit then; it has one now. The wallet connection with a hardware wallet or the wallet's mobile app. CI leaves out the app's testnet tests, because Friendbot limits how often they can run.
 - Finishing a guardian recovery in the app. Accounts made there wait 3 days, so the browser test ends with the veto. `npm run demo` finishes one with a short delay.
 - An external audit.
