@@ -1,8 +1,8 @@
 /**
  * Connects watchtower alerts to a Telegram chat. Needs TELEGRAM_BOT_TOKEN in
- * .env. Prints a code, waits until that code is sent to the bot, saves the chat
- * id in .env and sends a test message. The code matters: anyone can write to a
- * bot, and alerts must not go to a stranger.
+ * .env. Prints a link that holds a code, waits until the code reaches the bot,
+ * saves the chat id in .env and sends a test message. The code matters: anyone
+ * can write to a bot, and alerts must not go to a stranger.
  */
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { telegram } from "../packages/watchtower/src/sinks.ts";
@@ -28,16 +28,22 @@ interface Update {
 try {
   const { username } = await call<{ username: string }>("getMe");
   const code = `${crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000}`.padStart(6, "0");
-  console.log(`Open https://t.me/${username} , press Start, and send this code: ${code}\nWaiting up to 5 minutes…`);
+  console.log(`1. Open this link:  https://t.me/${username}?start=${code}
+2. Press Start in the chat. That sends the code for you.
+   No Start button? Send this message to @${username} instead:  ${code}
+Waiting up to 5 minutes. Leave this running…`);
   let offset = 0;
   let chat: number | undefined;
   for (const end = Date.now() + 300_000; chat === undefined && Date.now() < end; ) {
     for (const u of await call<Update[]>(`getUpdates?timeout=25&offset=${offset}`)) {
       offset = u.update_id + 1;
-      if (u.message?.text?.trim() === code) chat = u.message.chat.id;
+      if (!u.message) continue;
+      // The link's Start button sends "/start <code>".
+      if (u.message.text?.replace(/^\/start\s/, "").trim() === code) chat = u.message.chat.id;
+      else console.log(`A message arrived, but without the code. Send ${code} to the bot.`);
     }
   }
-  if (chat === undefined) throw new Error("The code didn't arrive. Run this again.");
+  if (chat === undefined) throw new Error("The code didn't arrive. Run this again and use the new link: the code changes every time.");
   const lines = readFileSync(ENV, "utf8").split("\n").filter((l) => l && !l.startsWith("TELEGRAM_CHAT_ID="));
   writeFileSync(ENV, `${[...lines, `TELEGRAM_CHAT_ID=${chat}`].join("\n")}\n`);
   chmodSync(ENV, 0o600);
