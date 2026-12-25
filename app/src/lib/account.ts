@@ -11,7 +11,6 @@ import {
   QuantaError,
   QuantaSwitch,
   type Signer,
-  type TxSigner,
   demoKey,
   deploySimulationCanary,
   explain,
@@ -24,17 +23,18 @@ import {
   toHex,
   transferArgs,
 } from "@quantaswitch/sdk";
-import { Asset, Contract, Keypair, StrKey, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
+import { Asset, Contract, Keypair, StrKey, xdr } from "@stellar/stellar-sdk";
 import { DAY, PASSPHRASE, RPC_URL, XLM, d, xlm } from "./config.ts";
 import { forgeCanary } from "./canary.ts";
 import { fund, radar, reader, scan, server, visitorClient } from "./net.ts";
 import { sheetKey } from "./sheet.ts";
 import { get, log, set, setMeta, step } from "./store.ts";
 import { Vault } from "./vault.ts";
+import { Wallet, type WalletView } from "./wallet.ts";
 
 // ---- reading ----------------------------------------------------------------
 
-export { scan };
+export { fund, scan };
 
 export interface SessionView {
   id: number;
@@ -151,25 +151,13 @@ export async function createTestSource(): Promise<string> {
 /** Held here only until Genesis creates the vault. */
 let sourceKey: Keypair | undefined;
 
-export async function connectFreighter(): Promise<string> {
-  const f = await import("@stellar/freighter-api");
-  if (!(await f.isConnected()).isConnected) throw new Error("Freighter isn't installed in this browser.");
-  const access = await f.requestAccess();
-  if (access.error) throw new Error(`Freighter: ${access.error.message}`);
-  const net = await f.getNetworkDetails();
-  if (net.networkPassphrase !== PASSPHRASE) throw new Error("Switch Freighter to Testnet, then connect again.");
-  setMeta({ source: { kind: "freighter", address: access.address } });
-  return access.address;
+const wallet = async (): Promise<Wallet> => new Wallet(await import("@stellar/freighter-api"), PASSPHRASE);
+export const lookAtWallet = async (): Promise<WalletView> => (await wallet()).look();
+export async function connectWallet(): Promise<string> {
+  const address = await (await wallet()).connect();
+  setMeta({ source: { kind: "freighter", address } });
+  return address;
 }
-const freighter = (address: string): TxSigner => ({
-  address,
-  async sign(tx) {
-    const { signTransaction } = await import("@stellar/freighter-api");
-    const r = await signTransaction(tx.toXdr(), { networkPassphrase: PASSPHRASE, address });
-    if (r.error) throw new Error(`Freighter: ${r.error.message}`);
-    return TransactionBuilder.fromXdr(r.signedTxXdr, PASSPHRASE) as Transaction;
-  },
-});
 
 export async function genesis(password: string | undefined): Promise<void> {
   const v = await Vault.create(password);
@@ -235,8 +223,12 @@ export async function plan(): Promise<Plan> {
 }
 export async function move(p: Plan): Promise<void> {
   const source = need(get().meta.source, "No old account was chosen.");
-  const key = source.kind === "freighter" ? freighter(source.address) : Keypair.fromSecret(need(vault().secrets.source, "The test account's key is missing."));
-  await executePlan(p, QuantaSwitch.withFeeAccount(RPC_URL, PASSPHRASE, key), (s, hash) => log({ text: s.text, hash }));
+  const label = get().busy;
+  const key = source.kind === "freighter" ? (await wallet()).signer(source.address, () => step("Approve this in your wallet")) : Keypair.fromSecret(need(vault().secrets.source, "The test account's key is missing."));
+  await executePlan(p, QuantaSwitch.withFeeAccount(RPC_URL, PASSPHRASE, key), (s, hash) => {
+    log({ text: s.text, hash });
+    if (label) step(label);
+  });
   setMeta({ stage: 4 });
   await refresh();
 }

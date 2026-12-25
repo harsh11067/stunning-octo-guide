@@ -8,6 +8,9 @@ import { passkeysAvailable } from "../lib/passkey.ts";
 import { newSheet, sheetKey } from "../lib/sheet.ts";
 import { log, run, setMeta, useStore } from "../lib/store.ts";
 import { Id, Sheet, Status } from "./ui.tsx";
+import { WalletLine } from "./WalletLine.tsx";
+
+const WAITING = "Waiting for your wallet. If it's locked, it asks for your password first";
 
 export function ScanStep() {
   const { meta, busy } = useStore();
@@ -18,25 +21,36 @@ export function ScanStep() {
     if (source && !found && !busy) void run("Reading the account", async () => setFound(await chain.scan(source.address)));
   }, []);
 
-  if (source && found)
+  const again = () => {
+    setMeta({ source: undefined });
+    setFound(undefined);
+  };
+  if (source && found) {
+    const absent = found.verdict === "NOT_FOUND";
     return (
       <>
-        <h2>This account is exposed</h2>
-        <Id id={source.address} />
-        <p>{found.reasons.join(" ")}</p>
+        <h2>{absent ? "This account isn't on testnet yet" : "This account is exposed"}</h2>
+        {source.kind === "freighter" ? <WalletLine address={source.address} onDisconnect={again} onSwitch={() => choose(WAITING, chain.connectWallet)} /> : <Id id={source.address} />}
+        <p>{absent ? "A Stellar account exists once it holds some XLM. Friendbot gives out test XLM for free." : found.reasons.join(" ")}</p>
         {found.classic && <p>It holds {found.classic.balances.map((b) => `${Number(b.amount).toLocaleString("en-US")} ${b.asset.split(":")[0]}`).join(", ") || "nothing yet"}.</p>}
         <Status />
-        <div className="row"><button type="button" className="btn solid" disabled={!!busy} onClick={() => setMeta({ stage: 1 })}>Continue to Genesis</button></div>
+        <div className="row">
+          {absent
+            ? <button type="button" className="btn solid" disabled={!!busy} onClick={() => choose("Asking Friendbot for test XLM", async () => (await chain.fund(source.address), source.address))}>Get test XLM</button>
+            : <button type="button" className="btn solid" disabled={!!busy} onClick={() => setMeta({ stage: 1 })}>Continue to Genesis</button>}
+        </div>
       </>
     );
+  }
   return (
     <>
       <h2>Which account should cross?</h2>
       <p>Everything here runs on testnet with play money. The page talks straight to the network. No server of ours is involved.</p>
       <div className="row">
         <button type="button" className="btn solid" disabled={!!busy} onClick={() => choose("Creating an account with 10,000 test XLM", chain.createTestSource)}>Create a test account</button>
-        <button type="button" className="btn line" disabled={!!busy} onClick={() => choose("Waiting for Freighter", chain.connectFreighter)}>Use Freighter</button>
+        <button type="button" className="btn line" disabled={!!busy} onClick={() => choose(WAITING, chain.connectWallet)}>Connect wallet</button>
       </div>
+      <p className="small">Connect wallet works with Varial, the wallet that used to be called Freighter. It shares your address and signs what you approve. This page never sees its keys and never asks for a recovery phrase.</p>
       <Status />
       <div><button type="button" className="link small" onClick={() => setMeta({ stage: 1 })}>Skip, I only want a new account</button></div>
     </>
@@ -207,6 +221,7 @@ export function MoveStep() {
     <>
       <h2>Your account is armed</h2>
       {meta.account && <Id id={meta.account} />}
+      {meta.source?.kind === "freighter" && <WalletLine address={meta.source.address} />}
       {!meta.source && <p>It is empty. Friendbot can fill it with 1,000 test XLM.</p>}
       {plan && (
         <>

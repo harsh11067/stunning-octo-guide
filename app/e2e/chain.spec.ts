@@ -1,21 +1,8 @@
 import { type Browser, type Page, expect, test } from "@playwright/test";
+import { PASSWORD, button, sheet, withPassword } from "./steps.ts";
 
-const PASSWORD = "correct horse battery";
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const tab = (page: Page, name: string) => page.getByRole("tab", { name }).click();
 const quiet = (page: Page) => expect(page.locator(".note.bad")).toHaveCount(0);
-
-async function sheet(page: Page, action: string): Promise<string> {
-  const words = await page.getByTestId("words").locator("li").allTextContents();
-  expect(words).toHaveLength(24);
-  await button(page, "I wrote them down").click();
-  for (const field of await page.getByLabel(/^Word \d+$/).all()) {
-    const n = Number((await page.locator(`label[for="${await field.getAttribute("id")}"]`).textContent())!.slice(5));
-    await field.fill(words[n - 1]!);
-  }
-  await button(page, action).click();
-  return words.join(" ");
-}
 
 /** Scan, Genesis and Arm. Returns the recovery words. */
 async function arm(page: Page, unlock: () => Promise<void>): Promise<string> {
@@ -31,12 +18,6 @@ async function arm(page: Page, unlock: () => Promise<void>): Promise<string> {
   await expect(page.getByTestId("risk")).toHaveText("100 XLM");
   return words;
 }
-const withPassword = (page: Page) => async () => {
-  await page.getByRole("radio", { name: /A password/ }).check();
-  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByLabel("The same password again").fill(PASSWORD);
-  await button(page, "Create my keys").click();
-};
 async function attack(page: Page, id: string, result: string) {
   const row = page.getByTestId(`attack-${id}`);
   await row.getByRole("button", { name: "Attack" }).click();

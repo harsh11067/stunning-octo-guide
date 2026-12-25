@@ -6,7 +6,7 @@ export const TxLink = ({ hash, children = "See transaction" }: { hash: string; c
   <a href={txUrl(hash)} target="_blank" rel="noreferrer">{children}</a>
 );
 
-export function Id({ id }: { id: string }) {
+export function Id({ id, full = false }: { id: string; full?: boolean }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     await navigator.clipboard.writeText(id);
@@ -15,7 +15,7 @@ export function Id({ id }: { id: string }) {
   };
   return (
     <span className="row" style={{ gap: 14 }}>
-      <a href={idUrl(id)} target="_blank" rel="noreferrer" className="mono" title={id}>{short(id)}</a>
+      <a href={idUrl(id)} target="_blank" rel="noreferrer" className={full ? "mono full" : "mono"} title={id}>{full ? id : short(id)}</a>
       <button type="button" className="link small" style={{ minHeight: 30 }} onClick={copy}>{copied ? "Copied" : "Copy"}</button>
     </span>
   );
