@@ -19,7 +19,7 @@ cargo fmt --all --check && cargo clippy --all-targets -- -D warnings
 npm run contracts:build && npm run contracts:test   # some tests load the compiled wasm
 npm run typecheck && npm test
 npm run docs:render                                 # after proof.json changes
-npm run app:test -- story pages scene               # add `chain live` for the testnet flows
+npm run app:test -- story pages wallet scene               # add `chain live` for the testnet flows
 ```
 
 ## Know before editing
@@ -31,5 +31,6 @@ npm run app:test -- story pages scene               # add `chain live` for the t
 - Simulate again after signing. The first simulation doesn't run `__check_auth`.
 - Build contracts with `stellar contract build`. The SDK refuses a plain `cargo build` for wasm.
 - `app/public/scene/quanta-scene.js` is a built bundle. Don't edit it. The page drives it through `app/src/scene/scene.ts`.
+- `wallet.spec.ts` needs the real extension: `scripts/get-wallet-extension.sh`. Without it, that test is skipped.
 - The scene is slow without a GPU, so only `scene.spec.ts` draws it.
 - Testnet is reset now and then. Then: `npm run deploy:testnet && npm run demo && npm run docs:render`.

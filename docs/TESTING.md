@@ -9,9 +9,10 @@
 | OpenZeppelin adapter against OpenZeppelin's own account and verifier | `suite/oz.rs`, code in `contracts/tests/oz` | canary trip, thresholds, wrong keys, unusable setups |
 | Compiled wasm, not only native code | `suite/wasm.rs` | factory, address binding, costs |
 | Mutation testing | see below | all viable mutants caught, 303 and 68 |
-| SDK, sponsor, watchtower, radar, CLI, app | `packages/*/test`, `app/test` | 62 tests pass |
+| SDK, sponsor, watchtower, radar, CLI, app | `packages/*/test`, `app/test` | 75 tests pass |
 | Web app in Chromium, production build | `app/e2e`: `story`, `pages`, `scene` | 6 tests pass. Every page is also checked with axe-core and at phone width |
 | Web app on testnet: ceremony, attacks, Q-Day, recovery sheet, passkey, guardians with veto, Radar, canaries, live events, proof | `app/e2e`: `chain`, `live` | 7 tests pass |
+| Web app with the real Freighter/Varial extension on testnet | `app/e2e/wallet.spec.ts`, see below | passes with version 5.55.0 |
 | Fuzzing | `fuzz`, see below | 3 targets, nothing found |
 | Testnet end to end | `npm run demo` → `proof.json` | 34 transactions, 11 of them attacks |
 | Independent check of the above | `npm run verify` | reads testnet only |
@@ -26,6 +27,17 @@ npm run typecheck && npm test
 npm run verify
 npx playwright install chromium && npm run app:test   # sends real testnet transactions
 ```
+
+## The real wallet extension
+
+`app/e2e/wallet.spec.ts` loads the published extension into Chromium, makes a throwaway wallet inside it and clicks through it like a person. Nothing is mocked. It covers no wallet, the wrong network, a refusal, a closed window, a locked wallet, funding, a lock and a network change while connected, disconnecting, reloading, a refused transaction, and moving an account. At the end it checks the wallet's signature on the ledger.
+
+```bash
+scripts/get-wallet-extension.sh      # from the Chrome Web Store, into target/
+npm run app:test -- wallet           # about a minute and a half
+```
+
+Without the extension, that test is skipped. [WALLET.md](./WALLET.md) is the same test by hand. On 2026-12-25 it passed, and the extension signed [`7f8f151c…`](https://stellar.expert/explorer/testnet/tx/7f8f151c537222212bc3f72c1b2135fffe095d1a3c9fb044dc09f439a39973f2).
 
 ## Fuzzing
 
@@ -62,6 +74,6 @@ cargo mutants -j3 --package quanta-account --package quanta-shared --package qua
 
 - NIST ACVP vectors. The ML-DSA vectors are ours; three independent implementations agree on them.
 - A local-network integration run. Integration is tested on testnet instead.
-- The app with a physical passkey, with the real Freighter extension, or in Firefox and Safari. CI leaves out the app's testnet tests, because Friendbot limits how often they can run.
+- The app with a physical passkey, or in Firefox and Safari. The wallet connection with a hardware wallet or the wallet's mobile app. CI leaves out the app's testnet tests, because Friendbot limits how often they can run.
 - Finishing a guardian recovery in the app. Accounts made there wait 3 days, so the browser test ends with the veto. `npm run demo` finishes one with a short delay.
 - An external audit.

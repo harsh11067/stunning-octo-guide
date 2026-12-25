@@ -51,8 +51,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      # The testnet flows need Friendbot, so they run by hand: npm run app:test
-      - run: npm run app:test -- story pages scene
+      # The testnet flows need Friendbot, and the wallet flow needs the extension, so they run by hand: npm run app:test
+      - run: npm run app:test -- story pages wallet scene
   fuzz:
     runs-on: ubuntu-24.04
     strategy:

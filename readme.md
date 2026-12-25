@@ -8,7 +8,7 @@
 
 `Stellar Hacks: Full Orbit` · Soroban · Protocol 30 (CAP-87 ML-DSA) · Testnet
 
-[Proof ledger](./proof.json) · [Architecture](./architecture.md) · [Design decisions](./docs/DECISIONS.md) · [Benchmarks](./docs/BENCHMARKS.md) · [Learn the concepts](./teach.md)
+[Proof ledger](./proof.json) · [Architecture](./architecture.md) · [Design decisions](./docs/DECISIONS.md) · [Benchmarks](./docs/BENCHMARKS.md) · [Submission](./docs/SUBMISSION.md) · [Learn the concepts](./teach.md)
 
 </div>
 
@@ -57,7 +57,7 @@ Node ≥ 22.13 is all you need. No secrets, no wallet, no local network.
 npm run app           # http://localhost:5173
 ```
 
-Press **My account → Create a test account**. About two minutes later you have an armed account on testnet, and you can attack it yourself in the **Attack** tab: replace its key, drain it, replay a payment, try the real canary's bounty. Each attack is a real transaction with a link. One of them succeeds on purpose: taking 1 XLM fits inside the daily Ed25519 allowance, and the app says so. In **Switch** you can rehearse Q-Day with a simulation canary and then delete the Ed25519 key for good.
+Press **My account → Create a test account**, or **Connect wallet** to bring an account from Freighter, now called Varial ([how to test that](./docs/WALLET.md)). About two minutes later you have an armed account on testnet, and you can attack it yourself in the **Attack** tab: replace its key, drain it, replay a payment, try the real canary's bounty. Each attack is a real transaction with a link. One of them succeeds on purpose: taking 1 XLM fits inside the daily Ed25519 allowance, and the app says so. In **Switch** you can rehearse Q-Day with a simulation canary and then delete the Ed25519 key for good.
 
 | Page | What you can do there |
 |---|---|
@@ -219,7 +219,7 @@ Full design: [`architecture.md`](./architecture.md).
 - ML-DSA (FIPS 204) is young. The break-glass path is hash-based for that reason.
 - The CLI keeps testnet keys unencrypted in `.quanta/`, readable only by you.
 - **The web app is a testnet tool.** Whoever can run code in the page while it is unlocked can use the keys. It pays fees from its own Friendbot account, not through the sponsor.
-- **Only partly tested:** passkeys are tested with Chrome's virtual authenticator, not with physical devices. Connecting Freighter is written but was never run with the real extension.
+- **Only partly tested:** passkeys are tested with Chrome's virtual authenticator, not with physical devices. The wallet connection is tested with the real extension, version 5.55.0, in Chromium on Linux. Other browsers, the mobile app and hardware wallets are untested.
 - **Guardians with a classic `G…` address** can't sign on the Recovery page. They need the SDK, and they stop counting after Q-Day.
 - **Not finished:** the packages aren't on npm, and there is no Mainnet deployment.
 
