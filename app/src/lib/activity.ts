@@ -30,6 +30,8 @@ export interface Activity {
 const symbol = (s: string) => xdr.ScVal.scvSymbol(s).toXdr("base64");
 /** RPC looks through at most this many ledgers per request. */
 const SPAN = 10_000;
+/** The RPC drops its oldest ledger every five seconds, so asking for exactly that one often fails. */
+const MARGIN = 60;
 
 const NAMES: Record<string, (v: unknown) => string> = {
   account_created: () => "Account created",
@@ -59,7 +61,7 @@ export async function activity(ledgers: number): Promise<Activity> {
     reader.read(d.factory, "count", specs.factory.funcArgsToScVals("count", {})),
   ]);
   const oldest = health.oldestLedger ?? 0;
-  const from = Math.max(latest.sequence - ledgers, oldest);
+  const from = Math.max(latest.sequence - ledgers, oldest + MARGIN);
   const filters: rpc.Api.EventFilter[] = [
     { type: "contract", contractIds: [d.factory], topics: [[symbol("factory"), symbol("account_created")]] },
     { type: "contract", contractIds: [d.canary_ed25519, d.canary_p256], topics: [[symbol("canary"), "*"]] },
@@ -102,7 +104,7 @@ export async function activity(ledgers: number): Promise<Activity> {
     created: Number(scValToNative(count)),
     accounts: await readAccounts(server, ids),
     entries,
-    cut: latest.sequence - ledgers < oldest,
+    cut: latest.sequence - ledgers < from,
   };
 }
 export const nameOf = (id: string): string => (id === d.canary_ed25519 ? "Ed25519 canary" : id === d.canary_p256 ? "P-256 canary" : short(id));
