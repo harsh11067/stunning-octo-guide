@@ -28,7 +28,8 @@ import { DAY, PASSPHRASE, RPC_URL, XLM, d, xlm } from "./config.ts";
 import { forgeCanary } from "./canary.ts";
 import { fund, radar, reader, scan, server, visitorClient } from "./net.ts";
 import { sheetKey } from "./sheet.ts";
-import { get, log, set, setMeta, step } from "./store.ts";
+import { type Where, createPasskey, usePasskey } from "./passkey.ts";
+import { cancellable, get, log, set, setMeta, step } from "./store.ts";
 import { Vault } from "./vault.ts";
 import { Wallet, type WalletView } from "./wallet.ts";
 
@@ -159,11 +160,17 @@ export async function connectWallet(): Promise<string> {
   return address;
 }
 
-export async function genesis(password: string | undefined): Promise<void> {
-  const v = await Vault.create(password);
+/** Without a password, a passkey is made on this device or on a phone. */
+export async function genesis(how: { password: string } | { passkey: Where }): Promise<void> {
+  const v = await Vault.create("password" in how ? how.password : await cancellable((signal) => createPasskey(how.passkey, { signal, onStep: step })));
   if (sourceKey) await v.save({ source: sourceKey.secret() });
   sourceKey = undefined;
   set({ vault: v });
+}
+
+export async function unlock(password: string): Promise<void> {
+  const passkey = Vault.passkey;
+  set({ vault: await Vault.open(passkey ? await cancellable((signal) => usePasskey(passkey, { signal, onStep: step })) : password) });
 }
 
 export interface ArmChoices {

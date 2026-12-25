@@ -26,7 +26,6 @@ export const meaning = (code: string): string => MEANING[code] ?? `The contract 
 
 export function friendly(e: unknown): string {
   if (e instanceof QuantaError) return e.code === "Unknown" ? e.detail.split("\n")[0]!.slice(0, 240) : meaning(e.code);
-  if (e instanceof DOMException && e.name === "NotAllowedError") return "The passkey prompt was closed or timed out.";
   if (e instanceof TypeError && /fetch|network/i.test(e.message)) return "The network can't be reached. Check your connection and try again.";
   return e instanceof Error ? e.message : String(e);
 }

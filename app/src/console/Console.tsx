@@ -1,6 +1,6 @@
 import { type FormEvent, type RefObject, useEffect, useState } from "react";
 import type { Look } from "../App.tsx";
-import { refresh } from "../lib/account.ts";
+import { refresh, unlock } from "../lib/account.ts";
 import type { SceneHandle } from "../scene/scene.ts";
 import { STEPS } from "../story/copy.ts";
 import { reset, run, set, useStore } from "../lib/store.ts";
@@ -62,23 +62,24 @@ export default function Console({ look, scene, ready }: View & { ready: boolean 
 
 function Unlock({ kind }: { kind: "passkey" | "password" }) {
   const [password, setPassword] = useState("");
+  const phone = Vault.passkey?.where === "phone";
   const { busy } = useStore();
   const open = (e: FormEvent) => {
     e.preventDefault();
-    void run("Unlocking", async () => set({ vault: await Vault.open(kind === "password" ? password : undefined) }));
+    void run("Unlocking", () => unlock(password));
   };
   return (
     <>
       <h2>Welcome back</h2>
       <form onSubmit={open}>
-        <p>Your keys are encrypted in this browser. {kind === "passkey" ? "Your passkey opens them." : "Your password opens them."}</p>
+        <p>Your keys are encrypted in this browser. {kind === "password" ? "Your password opens them." : phone ? "The passkey on your phone opens them." : "Your passkey opens them."}</p>
         {kind === "password" && (
           <div className="field">
             <label htmlFor="unlock">Password</label>
             <input id="unlock" className="in" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
         )}
-        <div className="row"><button type="submit" className="btn solid" disabled={!!busy}>{kind === "passkey" ? "Unlock with passkey" : "Unlock"}</button></div>
+        <div className="row"><button type="submit" className="btn solid" disabled={!!busy}>{kind === "password" ? "Unlock" : phone ? "Unlock with your phone" : "Unlock with passkey"}</button></div>
         <Status />
       </form>
       <Forget />

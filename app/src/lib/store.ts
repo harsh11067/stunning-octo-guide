@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { Live } from "./account.ts";
 import { friendly } from "./errors.ts";
+import { PasskeyError } from "./passkey.ts";
 import type { Vault } from "./vault.ts";
 
 export interface LogEntry {
@@ -34,6 +35,10 @@ export interface State {
   /** What is running, in words. Only one action runs at a time. */
   busy?: string;
   error?: string;
+  /** What was checked before the error, for whoever has to fix it. */
+  report?: string[];
+  /** Stops waiting for what is running. */
+  cancel?: () => void;
 }
 
 const KEY = "quantaswitch.account";
@@ -69,16 +74,27 @@ export const useStore = (): State =>
 /** Runs one action, showing `label` meanwhile. Resolves to whether it worked. */
 export async function run(label: string, action: () => Promise<unknown>): Promise<boolean> {
   if (state.busy) return false;
-  set({ busy: label, error: undefined });
+  set({ busy: label, error: undefined, report: undefined });
   try {
     await action();
     return true;
   } catch (e) {
     console.error(e);
-    set({ error: friendly(e) });
+    set({ error: friendly(e), report: e instanceof PasskeyError ? e.report : undefined });
     return false;
   } finally {
     set({ busy: undefined });
   }
 }
 export const step = (label: string): void => set({ busy: label });
+
+/** For waiting on a person, who may change their mind. */
+export async function cancellable<T>(action: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const c = new AbortController();
+  set({ cancel: () => c.abort() });
+  try {
+    return await action(c.signal);
+  } finally {
+    set({ cancel: undefined });
+  }
+}

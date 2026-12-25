@@ -4,7 +4,7 @@ import { toHex } from "@quantaswitch/sdk";
 import { type FormEvent, useEffect, useState } from "react";
 import * as chain from "../lib/account.ts";
 import { parseXlm, xlm } from "../lib/config.ts";
-import { passkeysAvailable } from "../lib/passkey.ts";
+import { type Where, passkeysAvailable } from "../lib/passkey.ts";
 import { newSheet, sheetKey } from "../lib/sheet.ts";
 import { log, run, setMeta, useStore } from "../lib/store.ts";
 import { Id, Sheet, Status } from "./ui.tsx";
@@ -58,13 +58,18 @@ export function ScanStep() {
 }
 
 export function GenesisStep() {
-  const { vault, busy } = useStore();
+  const { vault, busy, cancel } = useStore();
   const [words] = useState(newSheet);
-  const [how, setHow] = useState<"passkey" | "password">("password");
+  const [how, setHow] = useState<Where | "password">();
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
   const [problem, setProblem] = useState("");
-  useEffect(() => void passkeysAvailable().then((yes) => yes && setHow("passkey")), []);
+  // Never overrides a choice that was already made.
+  useEffect(() => void passkeysAvailable().then((yes) => setHow((h) => h ?? (yes ? "device" : "password"))), []);
+  const pick = (h: Where | "password") => {
+    cancel?.();
+    setHow(h);
+  };
 
   if (vault)
     return (
@@ -76,12 +81,13 @@ export function GenesisStep() {
 
   const create = (e: FormEvent) => {
     e.preventDefault();
+    if (!how) return;
     if (how === "password") {
       if (password.length < 10) return setProblem("Use at least 10 characters.");
       if (password !== again) return setProblem("The two passwords differ.");
     }
     setProblem("");
-    void run(how === "passkey" ? "Touch your passkey" : "Deriving your keys", () => chain.genesis(how === "password" ? password : undefined));
+    void run(how === "password" ? "Deriving your keys" : "Asking for a passkey", () => chain.genesis(how === "password" ? { password } : { passkey: how }));
   };
   return (
     <>
@@ -91,11 +97,15 @@ export function GenesisStep() {
         <fieldset className="field" style={{ border: 0, padding: 0, margin: 0, gap: 12 }}>
           <legend>What should unlock it?</legend>
           <label className="check">
-            <input type="radio" name="lock" checked={how === "passkey"} onChange={() => setHow("passkey")} />
-            <span>A passkey<br /><span className="small">The ML-DSA key is derived from it. Needs a passkey that supports the PRF extension.</span></span>
+            <input type="radio" name="lock" checked={how === "device"} onChange={() => pick("device")} />
+            <span>This device<br /><span className="small">A passkey with the face, fingerprint or PIN that unlocks this device.</span></span>
           </label>
           <label className="check">
-            <input type="radio" name="lock" checked={how === "password"} onChange={() => setHow("password")} />
+            <input type="radio" name="lock" checked={how === "phone"} onChange={() => pick("phone")} />
+            <span>Your phone<br /><span className="small">A passkey with your phone's face or fingerprint. You scan a QR code. Both devices need Bluetooth on.</span></span>
+          </label>
+          <label className="check">
+            <input type="radio" name="lock" checked={how === "password"} onChange={() => pick("password")} />
             <span>A password<br /><span className="small">Works in every browser. The keys are encrypted with it.</span></span>
           </label>
         </fieldset>
@@ -113,7 +123,7 @@ export function GenesisStep() {
         )}
         {problem && <p className="note bad" role="alert">{problem}</p>}
         <Status />
-        <div className="row"><button type="submit" className="btn solid" disabled={!!busy}>{how === "passkey" ? "Create with a passkey" : "Create my keys"}</button></div>
+        <div className="row"><button type="submit" className="btn solid" disabled={!!busy}>{how === "phone" ? "Create with my phone" : how === "device" ? "Create with this device" : "Create my keys"}</button></div>
       </form>
     </>
   );

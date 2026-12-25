@@ -56,7 +56,7 @@ test("the vault opens with its password only, and stores no key in the clear", a
   for (const secret of [v.secrets.classical, v.secrets.fee, v.secrets.pqSeed!, "feedface", "correct horse"]) expect(stored).not.toContain(secret);
 
   await expect(Vault.open("correct horse batterY")).rejects.toThrow("Wrong password.");
-  await expect(Vault.open(undefined)).rejects.toThrow("Wrong password.");
+  await expect(Vault.open("")).rejects.toThrow("Wrong password.");
   const again = await Vault.open("correct horse battery");
   expect(again.secrets).toEqual(v.secrets);
   expect(toHex(again.pq.ref.pk_hash)).toBe(toHex(v.pq.ref.pk_hash));

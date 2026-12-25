@@ -23,12 +23,31 @@ export function Id({ id, full = false }: { id: string; full?: boolean }) {
 
 /** What is running, or what went wrong. Announced to screen readers. */
 export function Status() {
-  const { busy, error } = useStore();
+  const { busy, error, cancel, report } = useStore();
   return (
-    <div aria-live="polite">
-      {busy && <p className="note">{busy}…</p>}
-      {error && !busy && <p className="note bad">{error}</p>}
-    </div>
+    <>
+      <div aria-live="polite">
+        {busy && <p className="note">{busy}…</p>}
+        {error && !busy && <p className="note bad">{error}</p>}
+      </div>
+      {busy && cancel && <div><button type="button" className="link small" onClick={cancel}>Stop waiting</button></div>}
+      {report && !busy && <Report lines={report} />}
+    </>
+  );
+}
+
+function Report({ lines }: { lines: string[] }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    await navigator.clipboard.writeText(lines.join("\n"));
+    setCopied(true);
+  };
+  return (
+    <details className="report">
+      <summary>What was checked</summary>
+      <ul>{lines.map((l) => <li key={l}>{l}</li>)}</ul>
+      <button type="button" className="link small" onClick={copy}>{copied ? "Copied" : "Copy report"}</button>
+    </details>
   );
 }
 

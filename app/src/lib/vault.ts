@@ -7,7 +7,7 @@ import { scryptAsync } from "@noble/hashes/scrypt.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { PqKey, fromHex, toHex, utf8 } from "@quantaswitch/sdk";
 import { Keypair } from "@stellar/stellar-sdk";
-import { createPasskey, usePasskey } from "./passkey.ts";
+import type { Passkey, PasskeyRef } from "./passkey.ts";
 
 type Bytes = Uint8Array<ArrayBuffer>;
 const KEY = "quantaswitch.vault";
@@ -29,7 +29,7 @@ export interface Secrets {
   sessions: Record<string, string>;
 }
 
-type Lock = { kind: "password" } | { kind: "passkey"; id: string };
+type Lock = { kind: "password" } | ({ kind: "passkey" } & PasskeyRef);
 interface Stored {
   v: 1;
   lock: Lock;
@@ -66,31 +66,37 @@ export class Vault {
     return read()?.lock.kind;
   }
 
-  /** Without a password, creates a passkey and derives the ML-DSA key from it. */
-  static async create(password: string | undefined): Promise<Vault> {
+  /** The passkey that opens it, if one does. */
+  static get passkey(): PasskeyRef | undefined {
+    const lock = read()?.lock;
+    return lock?.kind === "passkey" ? lock : undefined;
+  }
+
+  /** Locks with a password, or with a passkey, which then also yields the ML-DSA key. */
+  static async create(key: string | Passkey): Promise<Vault> {
     if (read()) throw new Error("This browser already holds an account.");
     const salt = random(16);
     const secrets: Secrets = { classical: Keypair.random().secret(), fee: Keypair.random().secret(), sessions: {} };
     let lock: Lock = { kind: "password" };
     let master: Uint8Array;
-    if (password === undefined) {
-      const pk = await createPasskey();
-      lock = { kind: "passkey", id: pk.id };
-      master = pk.secret;
+    if (typeof key !== "string") {
+      lock = { kind: "passkey", ...key.ref };
+      master = key.secret;
     } else {
       secrets.pqSeed = toHex(random(32));
-      master = await scryptAsync(utf8(password.normalize("NFKC")), salt, SCRYPT);
+      master = await scryptAsync(utf8(key.normalize("NFKC")), salt, SCRYPT);
     }
-    const vault = new Vault(secrets, await seal(master, salt), { v: 1, lock, salt: toHex(salt) }, password === undefined ? master : undefined);
+    const vault = new Vault(secrets, await seal(master, salt), { v: 1, lock, salt: toHex(salt) }, typeof key === "string" ? undefined : master);
     await vault.save();
     return vault;
   }
 
-  static async open(password: string | undefined): Promise<Vault> {
+  /** Takes the password, or what the passkey gave. */
+  static async open(key: string | Uint8Array): Promise<Vault> {
     const s = read();
     if (!s) throw new Error("There is no account in this browser.");
     const salt = fromHex(s.salt);
-    const master = s.lock.kind === "passkey" ? await usePasskey(s.lock.id) : await scryptAsync(utf8((password ?? "").normalize("NFKC")), salt, SCRYPT);
+    const master = typeof key === "string" ? await scryptAsync(utf8(key.normalize("NFKC")), salt, SCRYPT) : key;
     const kek = await seal(master, salt);
     let plain: ArrayBuffer;
     try {

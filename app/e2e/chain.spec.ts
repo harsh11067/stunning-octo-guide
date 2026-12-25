@@ -97,8 +97,8 @@ test("a passkey yields the ML-DSA key and opens the vault again", async ({ page 
     options: { protocol: "ctap2", ctap2Version: "ctap2_1", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasPrf: true, automaticPresenceSimulation: true },
   });
   await arm(page, async () => {
-    await page.getByRole("radio", { name: /A passkey/ }).check();
-    await button(page, "Create with a passkey").click();
+    await page.getByRole("radio", { name: /This device/ }).check();
+    await button(page, "Create with this device").click();
   });
   await page.reload();
   await button(page, "Unlock with passkey").click();

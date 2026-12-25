@@ -156,6 +156,9 @@ select.in option { background: #140d2e; color: var(--ink); }
 .risk strong { font-family: var(--serif); font-weight: 400; font-size: clamp(30px, 3.4vw, 44px); line-height: 1.1; color: var(--gold); }
 .note { padding: 14px 16px; border-radius: 12px; background: rgba(214, 200, 255, 0.1); font-size: 16px; }
 .note.bad { background: rgba(255, 140, 120, 0.14); color: #ffe0da; }
+.report { font-size: 15px; color: var(--soft); }
+.report summary { min-height: 44px; display: flex; align-items: center; color: var(--ink); cursor: pointer; }
+.report ul { margin: 0 0 8px; padding-left: 18px; overflow-wrap: anywhere; }
 .wallet { display: grid; gap: 6px; }
 .mono.full { overflow-wrap: anywhere; }
 .note.good { background: rgba(255, 207, 138, 0.13); }
