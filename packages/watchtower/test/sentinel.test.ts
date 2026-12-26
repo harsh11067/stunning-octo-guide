@@ -91,6 +91,12 @@ describe("rules", () => {
     two.queue.push({ ...pay(2, STRANGER, 50n), ready: { secs: now.secs + 3n * day, ledger: 0 } });
     expect(actions(two)).toEqual(["freeze", "sweep"]);
   });
+  it("tells an owner how to pay a large sum without an alarm", () => {
+    const said = (over: Partial<QueuedPayment>) => judge(vault({ queue: [{ ...pay(1, STRANGER, 900n), ...over }] }), now).some((f) => f.text.includes("start it with your ML-DSA key instead"));
+    expect(said({})).toBe(true);
+    expect(said({ tier: 2 })).toBe(false);
+    expect(said({ to: FRIEND })).toBe(false);
+  });
   it("sweeps otherwise only while the account is contested", () => {
     expect(actions(vault({ config: config({ contested_until: later }) }))).toEqual(["sweep"]);
     expect(actions(vault({ config: config({ freeze: { tier: 3, until: later, liftable: later } }) }))).toEqual([]);

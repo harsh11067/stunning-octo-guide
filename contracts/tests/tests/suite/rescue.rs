@@ -10,7 +10,11 @@ use quanta_account_v2::{
     MAX_QUEUE, MAX_SESSIONS,
 };
 use quanta_tests::{v2::*, Ed, Pq, World, Wots};
-use soroban_sdk::{testutils::Address as _, token::TokenClient, vec, IntoVal};
+use soroban_sdk::{
+    testutils::{Address as _, Events as _},
+    token::TokenClient,
+    vec, IntoVal,
+};
 
 fn error(e: quanta_account_v2::QuantaError) -> soroban_sdk::Error {
     crate::code2(e).unwrap()
@@ -653,6 +657,9 @@ fn a_sweep_takes_eight_tokens_at_most() {
     (0..8).for_each(|_| list.push_back(v.token()));
     v.as_helper("sweep_to_haven", (v.by_helper(), list.clone()))
         .unwrap();
+    // The first took everything, so there is nothing to say about the others.
+    let said = v.env.events().all().filter_by_contract(&v.acct);
+    assert_eq!(said.events().len(), 1);
     list.push_back(v.token());
     fails2!(
         v.as_helper("sweep_to_haven", (v.by_helper(), list)),

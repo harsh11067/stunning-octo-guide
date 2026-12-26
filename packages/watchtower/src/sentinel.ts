@@ -104,7 +104,7 @@ export function judge(v: VaultState, now: { secs: bigint; ledger: number }, lume
     out.push({
       key: `queued:${v.id}:${q.id}`,
       severity: known(q.to) ? "warning" : "critical",
-      text: `${v.id}: a payment of ${money(q.token, q.amount)} to ${q.to} leaves at ${at(q.ready)}. Started by: ${TIERS[q.tier]}. Cancel item ${q.id} if this wasn't you.`,
+      text: `${v.id}: a payment of ${money(q.token, q.amount)} to ${q.to} leaves at ${at(q.ready)}. Started by: ${TIERS[q.tier]}. Cancel item ${q.id} if this wasn't you.${q.tier <= 1 && !known(q.to) ? " If it was, start it with your ML-DSA key instead, so that nobody takes it for a theft." : ""}`,
     });
   for (const p of v.pending)
     out.push({

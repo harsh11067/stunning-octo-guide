@@ -9,7 +9,7 @@
 | OpenZeppelin adapter against OpenZeppelin's own account and verifier | `suite/oz.rs`, code in `contracts/tests/oz` | canary trip, thresholds, wrong keys, unusable setups |
 | Compiled wasm, not only native code | `suite/wasm.rs` | factory, address binding, costs |
 | Mutation testing | see below | all viable mutants caught, 303 and 68 |
-| SDK, sponsor, watchtower, radar, CLI, app | `packages/*/test`, `app/test` | 122 tests pass |
+| SDK, sponsor, watchtower, radar, CLI, app | `packages/*/test`, `app/test` | 123 tests pass |
 | Web app in Chromium, production build | `app/e2e`: `story`, `pages`, `scene`, `passkey` | 11 tests pass. Every page is also checked with axe-core and at phone width |
 | Web app on testnet: ceremony, attacks, Q-Day, recovery sheet, passkey, guardians with veto, Radar, canaries, live events, proof | `app/e2e`: `chain`, `live` | 7 tests pass |
 | Web app on testnet, version 2: a theft stopped by the owner, slowed by a guardian, and stopped by the Sentinel while the owner sleeps, the stage of any account, the release dossiers, a dormancy plan | `app/e2e/rescue.spec.ts` | 6 tests pass |

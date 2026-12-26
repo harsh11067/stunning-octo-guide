@@ -61,11 +61,14 @@ test("the Network page shows events, and the proof holds against Horizon", async
   await button(page, "Last 7 days").click();
   await expect(page.getByTestId("feed").getByRole("listitem").first()).toBeVisible();
 
+  // Every step of both versions. Some have no transaction, because no validator would take them.
+  const steps: { expect: string; tx?: string }[] = [...proof.rows, ...proof.v2.rows];
+  const sent = steps.filter((r) => r.tx !== undefined);
   await page.goto("/#/proof");
-  await expect(page.locator("tbody tr")).toHaveCount(proof.rows.length);
+  await expect(page.locator("tbody tr")).toHaveCount(steps.length);
   await button(page, "Attacks").click();
-  await expect(page.locator("tbody tr")).toHaveCount(proof.rows.filter((r) => r.expect === "fail").length);
-  await expect(page.getByRole("cell", { name: "Refused: NonceUsed" })).toBeVisible();
+  await expect(page.locator("tbody tr")).toHaveCount(steps.filter((r) => r.expect !== "ok").length);
+  await expect(page.getByRole("cell", { name: "Refused: NonceUsed" }).first()).toBeVisible();
   await button(page, "Check them all now").click();
-  await expect(page.getByText(`All ${proof.rows.length} transactions ended on chain the way this table says.`)).toBeVisible();
+  await expect(page.getByText(`All ${sent.length} transactions ended on chain the way this table says.`)).toBeVisible();
 });
