@@ -13,6 +13,7 @@ mod recovery;
 mod releases;
 mod rescue;
 mod rescue_invariants;
+mod rescue_limits;
 mod wasm;
 
 use quanta_account::QuantaError;

@@ -5,7 +5,7 @@ Everything a judge needs on one page. Every claim here can be checked, and the l
 | | |
 |---|---|
 | **Name** | QuantaSwitch |
-| **In one line** | Commit to post-quantum today. Switch in one ledger when Q-Day comes. |
+| **In one line** | Commit to post-quantum today, switch in one ledger when Q-Day comes, and survive the theft of a key in the meantime. |
 | **Event** | Stellar Hacks: Full Orbit |
 | **Code** | <https://github.com/harsh11067/stunning-octo-guide> (Apache-2.0) |
 | **Network** | Stellar testnet, Protocol 30 |
@@ -22,6 +22,16 @@ A Stellar address is an Ed25519 public key. A large quantum computer could turn 
 3. **Switch.** Classical → Armed → Hybrid → PostQuantum. The last step deletes the Ed25519 key on chain.
 4. **Recover.** Guardians can replace a lost key after a delay, and the owner can veto. A one-time key made only of SHA-256, written down as 24 words, still works if ML-DSA itself breaks.
 
+## Version 2: when the key is already stolen
+
+Version 1 protects against a key that is broken one day. Version 2 assumes that a thief already holds one.
+
+1. **Money leaves slowly.** Each key may pay a small daily budget at once. Everything else waits in a public queue for 6 hours to 3 days, and longer the more is waiting.
+2. **Colder keys win.** The keys form a ladder: Ed25519, ML-DSA, guardians, a printed sheet. Each can call off what itself or a hotter key started, never the other way round.
+3. **There is a safe place.** Every account can name a haven in advance. Helpers, or anyone during a dispute, can move the money there, and only there.
+4. **Upgrades can be refused.** Each account has its own rules for new code. When a release breaks them, anyone can have the account pin the code it already runs. A replay of 19,696 requests shows what a release would newly allow.
+5. **Ordinary accounts get a dormancy plan.** Signed once and kept offline, it pays an heir only after the owner has been silent for the chosen time. It needs no contract.
+
 ## What was built
 
 | Part | What it is |
@@ -30,12 +40,16 @@ A Stellar address is an Ed25519 public key. A large quantum computer could turn 
 | `contracts/quantum-canary` | The canary, for Ed25519 and P-256 |
 | `contracts/quanta-factory` | Deploys accounts at an address known in advance |
 | `contracts/mldsa-verifier`, `contracts/canary-policy` | The same protection for existing OpenZeppelin smart accounts |
+| `contracts/quanta-account-v2`, `contracts/quanta-factory-v2` | The account with the queue, the ladder and the haven, born together with its haven |
+| `contracts/release-registry` | Releases with a council of post-quantum accounts, a soak time, notice, rollback and revocation |
+| `contracts/incident-registry` | Theft reports that a stolen Ed25519 key can't file |
+| `tools/dar`, `releases/` | Old code against new code, and the resulting reports |
 | `packages/sdk` | TypeScript SDK: keys, signing, deploying, submitting |
 | `packages/radar` | Scans an address and plans its migration |
-| `packages/watchtower` | Watches canaries and accounts, locks accounts after a trip, sends alerts, also to Telegram |
+| `packages/watchtower` | Watches canaries and accounts, locks accounts after a trip, freezes v2 accounts during a theft and moves the money to the haven if the owner stays silent, sends alerts, also to Telegram |
 | `packages/sponsor` | Pays fees, so a user needs no Ed25519 key |
 | `packages/cli` | `npm run quanta` |
-| `app` | The web app: the ceremony, an attack range, Radar, Canary, Recovery, Network, Learn, Build and Proof. It connects to the Freighter wallet, now called Varial |
+| `app` | The web app: the ceremony, an attack range, Radar, Canary, Recovery, Rescue, Releases, Network, Learn, Build and Proof. It connects to the Freighter wallet, now called Varial |
 | `tools/exposure-index` | Counts every Mainnet account from the history archive |
 
 ## Try it
@@ -45,24 +59,27 @@ git clone https://github.com/harsh11067/stunning-octo-guide quantaswitch && cd q
 npm ci
 npm run verify     # reads testnet and checks every claim
 npm run demo       # about 2 minutes: the whole story with fresh keys, attacks included
+npm run demo:v2    # about 8 minutes: a theft, a bad release and a dispute
 npm run app        # http://localhost:5173
 ```
 
 Node ≥ 22.13 is enough. No secrets and no wallet are needed.
 
-**In the web app:** My account → Create a test account → follow the steps. Then open **Attack** and try to steal from it. In **Switch**, rehearse Q-Day. To use your own wallet, see [WALLET.md](./WALLET.md).
+**In the web app:** My account → Create a test account → follow the steps. Then open **Attack** and try to steal from it. In **Switch**, rehearse Q-Day. To use your own wallet, see [WALLET.md](./WALLET.md). **Rescue** lets you watch a real theft on testnet and stop it, as the owner or as a guardian, or sleep through it while the Sentinel saves the money.
 
 ## Evidence
 
 | Claim | Where |
 |---|---|
 | Contracts are live, with IDs | [readme](../readme.md#deployed-contracts-testnet), [`deployments.json`](../deployments.json) |
-| 34 demo transactions on testnet, 11 of them attacks that fail with the expected error | [readme](../readme.md#what-the-demo-proves), [`proof.json`](../proof.json) |
+| 79 demo steps on testnet, 29 of them attacks and mistakes that are refused with the expected error | [readme](../readme.md#what-the-demo-proves), [`proof.json`](../proof.json) |
 | Nobody knows the canary keys | `npm run verify`, or the Canary page |
-| 105 contract tests, 84 TypeScript tests, 19 browser tests | [TESTING.md](./TESTING.md) |
+| 192 contract tests, 122 TypeScript tests, 26 browser tests | [TESTING.md](./TESTING.md) |
 | Every cell of the authorization table is tested | [`architecture.md`](../architecture.md) §2.5, `contracts/tests/tests/suite/matrix.rs` |
 | Mutation testing: two runs planted 303 and 68 bugs that compile. All are caught, after we added tests for the 25 missed at first | [TESTING.md](./TESTING.md#mutation-testing) |
-| Fuzzing: three targets, nothing found | [TESTING.md](./TESTING.md#fuzzing) |
+| A release that would newly allow something is noticed | [`releases/`](../releases), [TESTING.md](./TESTING.md#differential-authorization-replay) |
+| The watchtower freezes an account during a theft, on testnet | `npm run drill:sentinel`. To see it rescue the money too, open Rescue, get robbed and choose **Sleep through it** |
+| Fuzzing: four targets, nothing found | [TESTING.md](./TESTING.md#fuzzing) |
 | The wallet connection works with the real extension | [TESTING.md](./TESTING.md#the-real-wallet-extension) |
 | 49.1 billion XLM behind Ed25519 alone | [`exposure-index.json`](../exposure-index.json), method in the [readme](../readme.md#how-exposed-is-stellar) |
 | What it costs | [BENCHMARKS.md](./BENCHMARKS.md) |
@@ -72,14 +89,15 @@ Node ≥ 22.13 is enough. No secrets and no wallet are needed.
 | Criterion | Our answer |
 |---|---|
 | **Working product** | Everything above runs on testnet. The attacks are real transactions |
-| **Innovation** | A public, trustless alarm that accounts obey by themselves. A commitment made before Q-Day. Lattice and hash-based keys in one account |
+| **Innovation** | A public, trustless alarm that accounts obey by themselves. A commitment made before Q-Day. Lattice and hash-based keys in one account. An account that survives the theft of a key, and that can refuse its own upgrade |
 | **Market fit** | Usable without waiting for post-quantum signers in the protocol. It moves existing classic accounts and protects existing OpenZeppelin accounts |
 | **Code quality** | The specification table is the test. Vectors agree between TypeScript, Rust and the Soroban host. Fuzzing and mutation testing |
 
 ## What is simulated
 
 - The demo's tripped canaries are **simulations**. Their keys are public and their names say so. Nobody has broken Ed25519 or P-256.
-- The demo shortens the delays so that it finishes: 10 ledgers for guardians and 1 ledger for Hybrid.
+- The demo shortens the delays so that it finishes: 10 ledgers for guardians and 1 ledger for Hybrid. In the v2 demo and on the Rescue page, a "day" lasts seconds. Such an account says so itself: it can't reach stage 2.
+- The council, the auditor and both releases of the v2 drill are ours. Nobody outside audited anything.
 
 ## What is not done
 
@@ -87,6 +105,9 @@ Node ≥ 22.13 is enough. No secrets and no wallet are needed.
 - Only the account's own authorization is post-quantum. Fee payers and Stellar's consensus still use Ed25519.
 - A canary notices only an attacker who claims the bounty. A silent one can take up to the daily Ed25519 allowance.
 - Passkeys, on this device or on a phone, are tested with Chrome's virtual authenticators, not with physical devices. Firefox and Safari are untested.
+- The watchtower has fixed rules only. It must be running, and the owner must have named it as a helper.
+- Stage 2 says that the settings are strong. It doesn't say that the code is free of bugs.
+- What v2 plans but doesn't have is listed in [docs/v2](./v2/README.md#what-is-not-built).
 - The packages aren't on npm.
 
 The full list is in the [readme](../readme.md#honest-limits).

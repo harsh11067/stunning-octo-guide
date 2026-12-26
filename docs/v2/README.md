@@ -43,4 +43,4 @@ These are the design documents of version 2, written before the code. This page 
 
 ## Where the build differs from the plan
 
-The reasons are in [DECISIONS](../DECISIONS.md), 16 to 27. The proof rows are numbered 35 to 56, as in the plan, but some were split or renamed. `readme.md` has the real list.
+The reasons are in [DECISIONS](../DECISIONS.md), 16 to 28. The proof rows are numbered 35 to 56, as in the plan, but some were split or renamed. `readme.md` has the real list.

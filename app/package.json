@@ -17,6 +17,7 @@
     "@noble/hashes": "2.5.1",
     "@quantaswitch/radar": "0.1.0",
     "@quantaswitch/sdk": "0.1.0",
+    "@quantaswitch/watchtower": "0.1.0",
     "@scure/bip39": "2.5.0",
     "@stellar/freighter-api": "6.0.2",
     "@stellar/stellar-sdk": "17.5.0",

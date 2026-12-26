@@ -2,20 +2,23 @@
 
 | Layer | Where | Status |
 |---|---|---|
-| Contract tests, with really signed authorization entries | `contracts/tests` | 105 tests pass |
+| Contract tests, with really signed authorization entries | `contracts/tests` | 192 tests pass, 105 for version 1 and 87 for version 2 |
 | Authorization matrix | table in `architecture.md` §2.5, parsed by `suite/matrix.rs` | every cell, allowed and denied |
-| Property tests of the invariants | `suite/invariants.rs` | random operation sequences, 256 cases in CI |
+| Property tests of the invariants | `suite/invariants.rs`, `suite/rescue_invariants.rs` | random operation sequences. For v2: random fights between an owner, a thief with some of the keys, guardians, a helper and strangers |
 | Interop vectors: TypeScript ↔ RustCrypto ↔ Soroban host | `vectors/interop.json`, `suite/interop.rs` | ML-DSA 44/65/87, proof of possession, WOTS, signature encoding, OpenZeppelin digests, both canary keys |
 | OpenZeppelin adapter against OpenZeppelin's own account and verifier | `suite/oz.rs`, code in `contracts/tests/oz` | canary trip, thresholds, wrong keys, unusable setups |
 | Compiled wasm, not only native code | `suite/wasm.rs` | factory, address binding, costs |
 | Mutation testing | see below | all viable mutants caught, 303 and 68 |
-| SDK, sponsor, watchtower, radar, CLI, app | `packages/*/test`, `app/test` | 84 tests pass |
-| Web app in Chromium, production build | `app/e2e`: `story`, `pages`, `scene`, `passkey` | 10 tests pass. Every page is also checked with axe-core and at phone width |
+| SDK, sponsor, watchtower, radar, CLI, app | `packages/*/test`, `app/test` | 122 tests pass |
+| Web app in Chromium, production build | `app/e2e`: `story`, `pages`, `scene`, `passkey` | 11 tests pass. Every page is also checked with axe-core and at phone width |
 | Web app on testnet: ceremony, attacks, Q-Day, recovery sheet, passkey, guardians with veto, Radar, canaries, live events, proof | `app/e2e`: `chain`, `live` | 7 tests pass |
+| Web app on testnet, version 2: a theft stopped by the owner, slowed by a guardian, and stopped by the Sentinel while the owner sleeps, the stage of any account, the release dossiers, a dormancy plan | `app/e2e/rescue.spec.ts` | 6 tests pass |
 | Web app with the real Freighter/Varial extension on testnet | `app/e2e/wallet.spec.ts`, see below | passes with version 5.55.0 |
-| Fuzzing | `fuzz`, see below | 3 targets, nothing found |
-| Testnet end to end | `npm run demo` → `proof.json` | 34 transactions, 11 of them attacks |
-| Independent check of the above | `npm run verify` | reads testnet only |
+| Fuzzing | `fuzz`, see below | 4 targets, nothing found |
+| Old code against new code: Differential Authorization Replay | `tools/dar`, see below | 19,696 requests per release |
+| Testnet end to end | `npm run demo`, `npm run demo:v2` → `proof.json` | 35 and 44 steps, 12 and 17 of them refused as expected |
+| The watchtower against a real theft on testnet | `npm run drill:sentinel` | finds the account, freezes it, reports |
+| Independent check of the above | `npm run verify` | 111 checks, reads testnet only |
 
 No contract test mocks authorization: entries are built and signed the way a client does it.
 
@@ -41,15 +44,16 @@ Without the extension, that test is skipped. [WALLET.md](./WALLET.md) is the sam
 
 ## Fuzzing
 
-Three `cargo-fuzz` targets. Each has a firm rule instead of only looking for crashes.
+Four `cargo-fuzz` targets. Each has a firm rule instead of only looking for crashes.
 
 | Target | Rule |
 |---|---|
 | `check_auth` | Signatures of every kind, bent or made up, in every phase. The account accepts one only if it is exactly what the key signed |
+| `rescue_auth` | The same for the v2 account, whose signatures also carry an epoch and an end |
 | `verifiers` | The same for the OpenZeppelin verifier with all three ML-DSA sizes, and for the canary |
 | `wots` | For two different messages, each has a digit below the other's, so nobody can turn one one-time signature into another. A changed chain never leads to the same root |
 
-Run of 2026-12-24, five minutes each: 260,118, 174,084 and 42,419 inputs. Nothing found. CI runs each target for a minute.
+Run of 2026-12-24, five minutes each: 260,118, 174,084 and 42,419 inputs. `rescue_auth` followed on 2026-12-26 with 223,912. Nothing found. CI runs each target for a minute.
 
 ```bash
 rustup toolchain install nightly && cargo install cargo-fuzz --version 0.13.2 --locked
@@ -69,6 +73,23 @@ cargo install cargo-mutants --locked
 cargo mutants -j3 --package quanta-account --package quanta-shared --package quantum-canary \
   --test-package quanta-tests -- -- --skip wasm::
 ```
+
+For version 2, a run over all its contracts is in progress. Its result will stand here.
+
+## A false alarm worth keeping
+
+On 2026-12-26 the random fights for v2 failed once: two guardians had made the thief's address the haven, waited seven days, and a payment to it then waited only the short delay. The contract does what [RESCUE](./v2/RESCUE.md) says, since a haven is a trusted address and naming one takes the longest delay of all. The test's own model had forgotten the haven. The case is kept in `contracts/tests/tests/proptest-regressions` and runs first every time.
+
+## Differential Authorization Replay
+
+An upgrade of an account's code is safe only if nobody gains a right by it. `tools/dar` puts the same 19,696 requests to the old and to the new wasm and lists every answer that changed from no to yes. They combine 8 states of the account with every kind of signature, good and bad, and with every kind of call. The old code allows 815 of them. `scripts/release-dossier.sh` writes the result into `releases/`, and CI checks that it comes out the same, byte for byte.
+
+| Release in the drill | Refusals that became permissions |
+|---|---|
+| 2.1.0, a harmless change | 0 |
+| 2.2.0, which drops the instant budget on purpose | 98 |
+
+It finds changes only within the requests it asks. It doesn't prove that two versions are equal.
 
 ## Not done
 

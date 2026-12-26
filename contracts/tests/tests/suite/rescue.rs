@@ -7,7 +7,7 @@ use quanta_account_v2::{
     shared::Phase,
     shared_v2::{can, Cap, CodeMode, GuardianSet, Helper, InitV2, Ring, Tier, When},
     By, Change, Gap, Lockdown, QuantaAccountV2, QuantaAccountV2Args, QueueKind, SessionKey,
-    MAX_QUEUE,
+    MAX_QUEUE, MAX_SESSIONS,
 };
 use quanta_tests::{v2::*, Ed, Pq, World, Wots};
 use soroban_sdk::{testutils::Address as _, token::TokenClient, vec, IntoVal};
@@ -189,6 +189,14 @@ fn a_trusted_destination_gets_the_short_delay() {
     v.advance(3 * DAY);
     v.apply(1).unwrap();
     v.queued(v.p(), By::Owner, &v.thief, FUNDS);
+    let q = v.client().queue().get(0).unwrap();
+    assert_eq!(q.ready.secs, v.now() + DAY / 4);
+}
+
+#[test]
+fn so_does_the_haven() {
+    let v = V2::armed();
+    v.queued(v.c(), By::Classical, &v.haven, FUNDS);
     let q = v.client().queue().get(0).unwrap();
     assert_eq!(q.ready.secs, v.now() + DAY / 4);
 }
@@ -825,6 +833,22 @@ fn the_canary_ends_the_ed25519_key_and_ed25519_guardians() {
     v.pay(v.p(), &v.thief, 1).unwrap();
 }
 
+/// Without anybody's signature, and the answer says what is now true.
+#[test]
+fn anyone_can_have_the_account_notice_the_canary() {
+    let v = V2::armed();
+    assert!(!v.client().sync_canaries());
+    assert_eq!(v.client().config().lockdown, Lockdown::None);
+    v.w.trip_canary();
+    assert!(v.client().sync_canaries());
+    let locked = v.client().config().lockdown;
+    assert_eq!(locked, Lockdown::CanaryTripped(v.w.canary.clone()));
+    assert!(
+        v.client().sync_canaries(),
+        "still, and nothing new to store"
+    );
+}
+
 #[test]
 fn migration_keeps_its_dwell_time() {
     let v = V2::hybrid();
@@ -869,6 +893,9 @@ fn sessions_are_narrow_and_mortal() {
     v.own(v.cp(), "add_session", (p,)).unwrap();
     let s = K::Sp(0, &key);
     v.pay(s, &v.thief, 30).unwrap();
+    let public = v.client().session(&0).unwrap();
+    assert_eq!(public.expires_at, v.now() + 500);
+    assert!(v.client().session(&1).is_none());
     let ctx = |c| vec![&v.env, c];
     assert_eq!(
         v.check(s, &ctx(v.transfer_ctx(1))),
@@ -889,6 +916,31 @@ fn sessions_are_narrow_and_mortal() {
         v.check(s, &ctx(v.transfer_ctx(1))),
         Err(error(crate::E2::SessionNotFound))
     );
+}
+
+#[test]
+fn a_session_has_a_cap_an_end_and_a_place() {
+    let v = V2::armed();
+    let key = SessionKey::Ed25519(Ed::new(9).pk(&v.env));
+    let add = |ttl_secs, limited: bool| {
+        let mut p = v.session(key.clone(), 1, ttl_secs);
+        if !limited {
+            p.limits = vec![&v.env];
+        }
+        v.own(v.cp(), "add_session", (p,))
+    };
+    const YEAR: u64 = 365 * 86_400;
+    fails2!(add(0, true), InvalidConfig);
+    fails2!(add(YEAR + 1, true), InvalidConfig);
+    fails2!(add(500, false), InvalidConfig);
+    add(YEAR, true).unwrap();
+    for _ in 1..MAX_SESSIONS {
+        add(500, true).unwrap();
+    }
+    fails2!(add(500, true), TooManySessions);
+    v.own(v.cp(), "revoke_session", (3u32,)).unwrap();
+    add(500, true).unwrap();
+    assert!(!v.client().sessions().contains(3));
 }
 
 // ---- birth and stage --------------------------------------------------------
@@ -916,6 +968,30 @@ fn stages_say_what_is_missing() {
     let s = v.client().security_stage();
     assert_eq!(s.stage, 0);
     assert_eq!(s.missing, vec![&v.env, Gap::BreakGlass, Gap::Sunset]);
+}
+
+/// An account that follows a registry is strong only if it gets time and a
+/// second opinion before new code reaches it.
+#[test]
+fn following_releases_blindly_costs_the_second_stage() {
+    let stage = |notice, auditors: u32| {
+        let v = V2::build(None, |w, i| {
+            i.classical = None;
+            i.day_secs = 86_400;
+            i.registry = Some(w.sink.clone());
+            i.code = CodeMode::Following(Ring::Stable);
+            i.release_policy.min_notice_secs = notice;
+            i.release_policy.auditors = vec![&w.env, w.sink.clone()];
+            i.release_policy.min_auditors = auditors;
+        });
+        let s = v.client().security_stage();
+        assert_eq!(s.missing.contains(Gap::ReleasePolicy), s.stage == 1);
+        s.stage
+    };
+    const NOTICE: u64 = 14 * 86_400;
+    assert_eq!(stage(NOTICE, 1), 2);
+    assert_eq!(stage(NOTICE - 1, 1), 1);
+    assert_eq!(stage(NOTICE, 0), 1);
 }
 
 #[test]

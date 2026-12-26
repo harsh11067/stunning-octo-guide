@@ -65,6 +65,8 @@ A `G...` guardian can be forged by the very attacker that lockdown is about. Onc
 
 **27. The network takes an account that never sent anything for one that has been silent forever.** We found this while testing dormancy plans: such an account has no last activity, so a plan for "a year of silence" would be valid at once. The SDK refuses to write one. For the same reason, an owner who only approves calls that a sponsor sends looks silent.
 
+**28. A freeze buys a day, and people sleep longer.** The Sentinel may freeze once a week. An owner who is away for three days would still lose the queue. So it has a last step: when the Ed25519 key is emptying the account and one day is left, it moves the money to the owner's haven. It can do that only if the owner gave it the right, and the worst a false alarm does is put the owner's money in the owner's own cold account.
+
 ## Practical
 
 - **Sessions** are "classical" because of their key type, not because of a flag someone could set wrong. ML-DSA sessions survive lockdown; Ed25519 sessions don't.

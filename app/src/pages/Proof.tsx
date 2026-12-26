@@ -63,16 +63,16 @@ export default function Proof({ look, ready }: PageProps) {
         </div>
         <Choice label="Show" options={FILTERS} value={filter} onChange={setFilter} />
         <div className="scrollx">
-          <table className="table">
+          <table className="table stack">
             <thead><tr><th>Step</th><th>What was sent</th><th>Outcome</th><th className="num">CPU instructions</th><th>Transaction</th></tr></thead>
             <tbody>
               {ROWS.filter((r) => filter === "all" || (r.expect === "ok") === (filter === "ok")).map((r) => (
                 <tr key={r.id}>
-                  <td>{r.id}</td>
+                  <td data-label="Step">{r.id}</td>
                   <td>{r.name}</td>
-                  <td className={r.expect === "ok" ? "" : "goldtext"}>{r.error ? `Refused: ${r.error}` : "Accepted"}</td>
-                  <td className="num">{r.cpu?.toLocaleString("en-US")}</td>
-                  <td>{r.tx ? <TxLink hash={r.tx}><span className="mono">{r.tx.slice(0, 8)}…</span></TxLink> : <span className="small">Never entered a ledger</span>}{checks[r.id] && <span className="small" style={{ display: "block" }}>{SAYS[checks[r.id]!]}</span>}</td>
+                  <td data-label="Outcome" className={r.expect === "ok" ? "" : "goldtext"}>{r.error ? `Refused: ${r.error}` : "Accepted"}</td>
+                  <td className="num" data-label="CPU instructions">{r.cpu?.toLocaleString("en-US")}</td>
+                  <td data-label="Transaction">{r.tx ? <TxLink hash={r.tx}><span className="mono">{r.tx.slice(0, 8)}…</span></TxLink> : <span className="small">Never entered a ledger</span>}{checks[r.id] && <span className="small" style={{ display: "block" }}>{SAYS[checks[r.id]!]}</span>}</td>
                 </tr>
               ))}
             </tbody>

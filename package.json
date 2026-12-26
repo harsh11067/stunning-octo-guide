@@ -37,6 +37,7 @@
     "demo": "tsx scripts/demo.ts",
     "deploy:v2": "tsx scripts/deploy-v2.ts",
     "demo:v2": "tsx scripts/demo-v2.ts",
+    "drill:sentinel": "tsx scripts/drill-sentinel.ts",
     "sponsor": "tsx --env-file-if-exists=.env packages/sponsor/src/main.ts",
     "watchtower": "tsx --env-file-if-exists=.env packages/watchtower/src/main.ts",
     "radar": "tsx --env-file-if-exists=.env packages/radar/src/main.ts",

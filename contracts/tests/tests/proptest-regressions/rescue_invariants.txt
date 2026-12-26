@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 481d43b93be477fa56f70abd7ca845f82a545bfa542ed5c282c8979d37b98b57 # shrinks to ops = [Propose(C, Guardians(2), Haven), Advance(2070, 414), Advance(3722, 744), Advance(1208, 241), Apply(1), Queue(P, Classical, 1001)]

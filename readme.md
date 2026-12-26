@@ -65,7 +65,7 @@ Press **My account → Create a test account**, or **Connect wallet** to bring a
 | **Canary** | Recompute both canary keys in your browser, send a forgery to the real contracts, break a simulation canary of your own |
 | **Recovery** | Look up an account's guardians, ask them for a new key, sign as a guardian. Leave a dormancy plan, or open one |
 | **Network** | Live events of every account from our factory, read from the ledger |
-| **Rescue** | Hand your key to a thief on testnet, and stop them before the clock runs out. Look up how safe an account is |
+| **Rescue** | Hand your key to a thief on testnet, and stop them before the clock runs out. Or sleep through it, and let the Sentinel handle it. Look up how safe an account is |
 | **Releases** | One bad release and three accounts. Judge it with your own rules, and check the reports against the chain |
 | **Learn** | What breaks, what it costs, and where this stops |
 | **Build** | Code for the SDK, OpenZeppelin accounts and your own contract. The two TypeScript examples run as they are |
@@ -204,7 +204,7 @@ Version 1 protects an account *before* its key breaks. Version 2 assumes that th
 | **Release Guard** | Upgrades through CAP-85 references. Each account checks every release against its own rules and stays where it is if they are broken. Anyone can trigger that check |
 | **Replay** | `tools/dar` asks the old and the new code the same 19,696 questions and lists every no that became a yes. It finds 98 in the drill's bad release and none in the good one |
 | **Incident registry** | A theft report on chain that a stolen Ed25519 key can't file |
-| **Sentinel** | Part of the watchtower. Fixed rules that freeze, rescue or pin, if the owner allowed it. It can never send money anywhere but to the haven |
+| **Sentinel** | Part of the watchtower. Fixed rules that freeze, rescue or pin, if the owner allowed it. If a theft is about to go through and the owner still sleeps, it moves the money to the haven. It can never send money anywhere but to the haven |
 | **Dormancy plan** | For ordinary G accounts, today: a signed payment that Stellar accepts only after, say, a year of silence |
 
 ```bash
@@ -215,7 +215,7 @@ scripts/release-dossier.sh   # makes the replay reports again (needs Rust)
 
 In the demos of version 2 a "day" lasts seconds, so that the waiting times pass. That setting is part of the account, it is visible on chain, and an account that uses it can never reach the last security stage. The council, the auditor and the bad release are made up for the drill.
 
-[What is built and what is not](./docs/v2/README.md) · [Design](./docs/v2/ARCHITECTURE-V2.md) · [Threat model](./docs/v2/THREAT-MODEL-V2.md) · [Decisions 16 to 27](./docs/DECISIONS.md#version-2)
+[What is built and what is not](./docs/v2/README.md) · [Design](./docs/v2/ARCHITECTURE-V2.md) · [Threat model](./docs/v2/THREAT-MODEL-V2.md) · [Decisions 16 to 28](./docs/DECISIONS.md#version-2)
 
 <!-- proof-v2:start -->
 Run of 2026-12-26 00:17 UTC.

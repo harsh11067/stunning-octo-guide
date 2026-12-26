@@ -27,7 +27,7 @@ const chain = new RpcChain(qs, payer, deployments.factory, deployments.v2?.facto
 const vaults = new RpcVaults(qs, payer, [deployments.native_token], (id) => chain.extendTtl(id));
 console.log(`Owners who name ${vaults.helper} as a helper let this Sentinel freeze or rescue their account`);
 const tower = new Watchtower(chain, store, sinks, {
-  sentinel: new Sentinel(vaults, store),
+  sentinel: new Sentinel(vaults, store, { lumens: deployments.native_token }),
   trustedCanaries: [deployments.canary_ed25519, deployments.canary_p256],
 });
 

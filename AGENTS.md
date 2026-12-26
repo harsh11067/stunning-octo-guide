@@ -8,6 +8,7 @@ npm run verify        # read-only: checks deployments.json and proof.json agains
 npm run demo          # about 2 minutes, writes proof.json, needs no secrets
 npm run quanta -- --help
 npm run demo:v2       # about 8 minutes, writes the v2 part of proof.json
+npm run drill:sentinel  # about a minute, the watchtower against a real theft on testnet
 npm run app           # web app on http://localhost:5173
 ```
 

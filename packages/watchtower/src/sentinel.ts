@@ -4,7 +4,9 @@
  * and does the three things that can't hurt them:
  *
  *   freeze   only as a helper the owner appointed, for one day, once a week
- *   sweep    only as such a helper, and only to the owner's own haven
+ *   sweep    only as such a helper, and only to the owner's own haven. In a
+ *            dispute, or when a theft is about to go through and the owner
+ *            still hasn't said a word
  *   pin      what anyone may do when a release breaks the owner's own rules
  *
  * Its rules are fixed and simple, and each action names the rule behind it.
@@ -67,9 +69,12 @@ const DESCRIBE: Record<Change["tag"], string> = {
 /** Changes that decide who ends up with the money. */
 const GRAVE: Change["tag"][] = ["Haven", "OwnerKey", "Guardians", "BreakGlass", "UnpinTo"];
 
-/** Everything worth saying about an account, worst rule first. Pure. */
-export function judge(v: VaultState, now: { secs: bigint; ledger: number }): Finding[] {
+/** Everything worth saying about an account, worst rule first. Pure. `lumens` is the address of XLM. */
+export function judge(v: VaultState, now: { secs: bigint; ledger: number }, lumens?: string): Finding[] {
   const out: Finding[] = [];
+  const name = (token: string) => (token === lumens ? "XLM" : token);
+  // Other tokens may count in other decimals.
+  const money = (token: string, n: bigint) => (token === lumens ? `${n / 10_000_000n}${`.${(n % 10_000_000n).toString().padStart(7, "0")}`.replace(/\.?0+$/, "")} XLM` : `${n} units of ${token}`);
   const at = (w: When) => new Date(Number(w.secs) * 1_000).toISOString().slice(0, 16).replace("T", " ") + " UTC";
   const { config: c } = v;
   const contested = !reached(c.contested_until, now);
@@ -78,14 +83,18 @@ export function judge(v: VaultState, now: { secs: bigint; ledger: number }): Fin
 
   const waiting = new Map<string, bigint>();
   for (const q of strangers) if (q.tier <= 1) waiting.set(q.token, (waiting.get(q.token) ?? 0n) + q.amount);
-  for (const [token, sum] of waiting)
-    if (sum * 2n > (v.balances[token] ?? 0n))
-      out.push({
-        key: `drain:${v.id}:${token}:${strangers.at(-1)!.id}`,
-        severity: "critical",
-        text: `The Ed25519 key of ${v.id} is moving over half of its ${token} to addresses it doesn't know.`,
-        action: "freeze",
-      });
+  for (const [token, sum] of waiting) {
+    const held = v.balances[token] ?? 0n;
+    if (held === 0n || sum * 2n <= held) continue;
+    const drain = `The Ed25519 key of ${v.id} is moving over half of its ${name(token)} to addresses it doesn't know`;
+    const last = strangers.at(-1)!.id;
+    out.push({ key: `drain:${v.id}:${token}:${last}`, severity: "critical", text: `${drain}.`, action: "freeze" });
+    // A freeze only buys a day, once a week. An owner may sleep longer.
+    const hot = strangers.filter((q) => q.tier <= 1 && q.token === token).map((q) => q.ready);
+    const leaves = hot.reduce((a, b) => (b.secs < a.secs ? b : a));
+    if (leaves.secs - now.secs <= c.day_secs)
+      out.push({ key: `rescue:${v.id}:${token}:${last}`, severity: "critical", text: `${drain}, it leaves at ${at(leaves)}, and nobody has called it off.`, action: "sweep" });
+  }
   if (strangers.length > BURST)
     out.push({ key: `burst:${v.id}:${strangers.at(-1)!.id}`, severity: "critical", text: `${v.id} has ${strangers.length} payments to unknown addresses waiting.`, action: "freeze" });
   if (strangers.length > 0 && v.pending.some((p) => p.change.tag === "Haven"))
@@ -95,7 +104,7 @@ export function judge(v: VaultState, now: { secs: bigint; ledger: number }): Fin
     out.push({
       key: `queued:${v.id}:${q.id}`,
       severity: known(q.to) ? "warning" : "critical",
-      text: `${v.id}: a payment of ${q.amount} units of ${q.token} to ${q.to} leaves at ${at(q.ready)}. Started by: ${TIERS[q.tier]}. Cancel item ${q.id} if this wasn't you.`,
+      text: `${v.id}: a payment of ${money(q.token, q.amount)} to ${q.to} leaves at ${at(q.ready)}. Started by: ${TIERS[q.tier]}. Cancel item ${q.id} if this wasn't you.`,
     });
   for (const p of v.pending)
     out.push({
@@ -128,6 +137,8 @@ export function judge(v: VaultState, now: { secs: bigint; ledger: number }): Fin
 
 export interface SentinelOptions extends Retry {
   ttlThreshold: number;
+  /** The address of XLM, so that alerts can name it. */
+  lumens?: string;
 }
 
 export class Sentinel {
@@ -148,7 +159,7 @@ export class Sentinel {
     if (ids.length === 0) return;
     const now = await this.#chain.now();
     for (const v of await this.#chain.vaults(ids)) {
-      const findings = judge(v, now);
+      const findings = judge(v, now, this.#o.lumens);
       for (const { key, severity, text } of findings) this.#store.queueAlert({ key, account: v.id, severity, text });
       for (const kind of ["freeze", "sweep", "pin"] as const) {
         const reason = findings.find((f) => f.action === kind);
@@ -173,7 +184,7 @@ export class Sentinel {
         key: `did:${kind}:${reason.key}`,
         account: v.id,
         severity: "critical",
-        text: `Sentinel: ${{ freeze: "froze", sweep: "moved to the haven the money of", pin: "pinned" }[kind]} ${v.id}. Reason: ${reason.text}`,
+        text: `Sentinel: ${{ freeze: `froze ${v.id}`, sweep: `moved the money of ${v.id} to its haven`, pin: `pinned ${v.id}` }[kind]}. Reason: ${reason.text}`,
       });
   }
 }

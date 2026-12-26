@@ -51,7 +51,7 @@ function Lanes({ drill }: { drill?: Drill }) {
       <h2>One bad release, three accounts</h2>
       <p>For this drill the council was "hacked": it announced a version 2.2.0 that no longer checks the instant budget, and claimed that nothing had changed. Account B requires an auditor's approval. There was none, so B stayed on 2.1.0 before the bad code ever ran.</p>
       <div className="scrollx">
-        <table className="lanes">
+        <table className="lanes stack">
           <thead>
             <tr>
               <th>Account</th>
@@ -65,12 +65,12 @@ function Lanes({ drill }: { drill?: Drill }) {
               <tr key={name}>
                 <th scope="row"><b>{name}</b><span className="small">{rule}</span></th>
                 {runs.map((v, i) => (
-                  <td key={i} className={runs[i - 1] !== undefined && SHADE[runs[i - 1]!] === SHADE[v] ? "" : "turn"}>
+                  <td key={i} data-label={i === 0 ? "At first" : MOMENTS[i - 1]![1]} className={runs[i - 1] !== undefined && SHADE[runs[i - 1]!] === SHADE[v] ? "" : "turn"}>
                     <i className={SHADE[v]} />
                     <span>{v === "pinned" ? "2.1.0, pinned" : v}</span>
                   </td>
                 ))}
-                <td><span className="goldtext" data-testid={`runs-${name}`}>{drill?.running[row] ?? "…"}</span></td>
+                <td data-label="Runs now"><span className="goldtext" data-testid={`runs-${name}`}>{drill?.running[row] ?? "…"}</span></td>
               </tr>
             ))}
           </tbody>

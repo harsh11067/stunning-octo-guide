@@ -26,6 +26,8 @@ const config = (over: Partial<RescueConfig> = {}): RescueConfig => ({
   day_secs: 86_400n,
   ...over,
 });
+/** Three days, as a big payment has to wait. */
+const distant = { secs: now.secs + 259_200n, ledger: now.ledger + 25_920 };
 const pay = (id: number, to: string, amount: bigint, tier = 1): QueuedPayment => ({
   id: BigInt(id),
   token: "T",
@@ -33,8 +35,8 @@ const pay = (id: number, to: string, amount: bigint, tier = 1): QueuedPayment =>
   amount,
   kind: { tag: "Transfer" },
   tier,
-  ready: later,
-  expires: later,
+  ready: distant,
+  expires: distant,
 });
 const vault = (over: Partial<VaultState> = {}): VaultState => ({ id: "V", config: config(), queue: [], pending: [], balances: { T: 1_000n }, liveUntil: 10_000_000, ...over });
 const haven: PendingChange = { id: 9n, change: { tag: "Haven", values: [STRANGER] }, tier: 2, ready: later, expires: later };
@@ -62,6 +64,13 @@ describe("rules", () => {
       expect(found[0]!.severity).toBe(q.to === STRANGER ? "critical" : "warning");
     }
   });
+  it("writes amounts of XLM the way people do, and leaves other tokens alone", () => {
+    const text = (amount: bigint, lumens?: string) => judge(vault({ queue: [pay(1, FRIEND, amount)] }), now, lumens)[0]!.text;
+    expect(text(9_000_000_000n, "T")).toContain("a payment of 900 XLM to");
+    expect(text(15_000_001n, "T")).toContain("a payment of 1.5000001 XLM to");
+    expect(text(5_000_000n, "T")).toContain("a payment of 0.5 XLM to");
+    expect(text(7n)).toContain("a payment of 7 units of T to");
+  });
   it("freezes on a burst, and on a haven change while money is leaving", () => {
     const burst = [1, 2, 3, 4, 5].map((i) => pay(i, STRANGER, 1n));
     expect(actions(vault({ queue: burst }))).toEqual(["freeze"]);
@@ -69,7 +78,20 @@ describe("rules", () => {
     expect(actions(vault({ pending: [haven] }))).toEqual([]);
     expect(actions(vault({ pending: [haven], queue: [pay(1, STRANGER, 1n, 2)] }))).toEqual(["freeze"]);
   });
-  it("sweeps only while the account is contested", () => {
+  it("moves the money to safety when a theft is one day from leaving", () => {
+    const day = 86_400n;
+    const leaving = (secs: bigint, over: Partial<QueuedPayment> = {}) => vault({ queue: [{ ...pay(1, STRANGER, 900n), ready: { secs: now.secs + secs, ledger: 0 }, ...over }] });
+    expect(actions(leaving(day + 1n))).toEqual(["freeze"]);
+    expect(actions(leaving(day))).toEqual(["freeze", "sweep"]);
+    expect(actions(leaving(day, { to: FRIEND }))).toEqual([]);
+    expect(actions(leaving(day, { tier: 2 }))).toEqual([]);
+    expect(actions({ ...leaving(day), balances: { T: 0n } })).toEqual([]);
+    // The first of several counts.
+    const two = leaving(day);
+    two.queue.push({ ...pay(2, STRANGER, 50n), ready: { secs: now.secs + 3n * day, ledger: 0 } });
+    expect(actions(two)).toEqual(["freeze", "sweep"]);
+  });
+  it("sweeps otherwise only while the account is contested", () => {
     expect(actions(vault({ config: config({ contested_until: later }) }))).toEqual(["sweep"]);
     expect(actions(vault({ config: config({ freeze: { tier: 3, until: later, liftable: later } }) }))).toEqual([]);
   });

@@ -85,6 +85,9 @@ export async function readAccounts(server: rpc.Server, ids: string[]): Promise<A
   return [...states.values()].map((s) => ({ ...s, recovery: recoveries.get(s.id) }));
 }
 
+/** What a contract holds of a token, in the token's own storage. */
+export const balanceKey = (token: string, holder: string): xdr.LedgerKey => persistent(token, [xdr.ScVal.scvSymbol("Balance"), Address.fromString(holder).toScVal()]);
+
 /** Where a v2 account keeps its queue and its pending changes. */
 export const rescueKeys = (id: string): xdr.LedgerKey[] => ["Queue", "Pending"].map((k) => persistent(id, [xdr.ScVal.scvSymbol(k)]));
 

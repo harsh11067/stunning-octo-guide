@@ -355,7 +355,9 @@ impl Fight {
                 prop_assert!(wait >= DAY / 4);
                 let waiting: i128 = c.queue().iter().map(|i| i.amount).sum();
                 let per_day = self.per_day();
-                if waiting > 10 * per_day && !cfg.trusted.contains(&q.to) {
+                // The haven is as trusted as an address can be: naming one waits longest.
+                let known = cfg.trusted.contains(&q.to) || cfg.haven.as_ref() == Some(&q.to);
+                if waiting > 10 * per_day && !known {
                     prop_assert!(wait >= DAY, "split payments: {waiting} waits {wait}");
                 }
                 let s = Shadow {

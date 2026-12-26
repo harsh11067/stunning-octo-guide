@@ -77,3 +77,17 @@ test("a dormancy plan is refused too early, and pays after the silence", async (
   await button(page, "Send it").click({ timeout: 90_000 });
   await expect(will).toHaveAttribute("data-state", "paid", { timeout: 60_000 });
 });
+
+test("the owner sleeps through it, and the Sentinel saves the money", async ({ page }) => {
+  test.setTimeout(300_000);
+  await rob(page);
+  await button(page, "Sleep through it").click();
+  const events = page.getByTestId("events");
+  await expect(events).toContainText("Froze the account for a day", { timeout: 60_000 });
+  await expect(page.getByRole("list", { name: "Messages from the Sentinel" })).toContainText("moving over half of its XLM");
+  await expect(events).toContainText("everything is in your haven now", { timeout: 90_000 });
+  await expect(page.getByText("And you never woke up.")).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText("You kept 900 of 1,000 XLM.")).toBeVisible();
+  await expect(at(page, "haven")).toHaveText("900");
+  await expect(at(page, "thief")).toHaveText("100");
+});

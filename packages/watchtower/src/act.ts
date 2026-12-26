@@ -28,7 +28,8 @@ export async function act(
     }
   }
   const day = Math.floor(Date.now() / 86_400_000);
-  const alert: Alert = { key: `failed:${what}:${account}:${day}`, account, severity: "critical", text: `Could not ${what} ${account}: ${error}` };
+  const why = error instanceof QuantaError && error.code === "FreezeRateLimited" ? "it may do so only once a week." : `${error}`;
+  const alert: Alert = { key: `failed:${what}:${account}:${day}`, account, severity: "critical", text: `Could not ${what} ${account}: ${why}` };
   store.queueAlert(alert);
   return false;
 }

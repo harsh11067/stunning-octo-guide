@@ -48,6 +48,8 @@ function Drill({ onAlarm, onCalm }: { onAlarm(): void; onCalm(): void }) {
   const [board, setBoard] = useState<Board>();
   const [now, setNow] = useState(Date.now());
   const [triedFrozen, setTriedFrozen] = useState(false);
+  const [asleep, setAsleep] = useState(false);
+  const [letters, setLetters] = useState<string[]>([]);
   const read = async () => setBoard(await heist.current!.board());
 
   useEffect(() => onCalm, []);
@@ -62,6 +64,8 @@ function Drill({ onAlarm, onCalm }: { onAlarm(): void; onCalm(): void }) {
     setEvents([]);
     setBoard(undefined);
     setTriedFrozen(false);
+    setAsleep(false);
+    setLetters([]);
     setStage("idle");
     void run("Getting a throwaway account", async () => {
       heist.current = await Heist.open((e) => setEvents((all) => [...all, e]));
@@ -73,6 +77,25 @@ function Drill({ onAlarm, onCalm }: { onAlarm(): void; onCalm(): void }) {
       onAlarm();
     });
   };
+
+  // Nobody touches anything from here on. The Sentinel looks every few seconds.
+  useEffect(() => {
+    if (stage !== "race" || !asleep) return;
+    let on = true;
+    void (async () => {
+      while (on) {
+        try {
+          const all = await heist.current!.watch();
+          const b = await heist.current!.board();
+          if (on) (setLetters(all), setBoard(b));
+        } catch {
+          // The network hiccuped. It looks again in a moment.
+        }
+        await new Promise((r) => setTimeout(r, 2_500));
+      }
+    })();
+    return () => void (on = false);
+  }, [stage, asleep]);
 
   const item = board?.item;
   const frozen = board?.frozenUntil !== undefined && board.frozenUntil > now;
@@ -88,6 +111,10 @@ function Drill({ onAlarm, onCalm }: { onAlarm(): void; onCalm(): void }) {
       const gone = await heist.current!.collect(item.id);
       await read();
       if (gone) setStage("lost");
+      else if (asleep && !frozen) {
+        setStage("saved");
+        onCalm();
+      }
     });
   }, [due]);
 
@@ -122,17 +149,29 @@ function Drill({ onAlarm, onCalm }: { onAlarm(): void; onCalm(): void }) {
         </div>
       )}
       <Status />
-      {stage === "race" && (
+      {stage === "race" && asleep && (
+        <div className="night" data-testid="night">
+          <p><strong>You are asleep.</strong> Your Sentinel reads the queue every few seconds. It holds no key of yours. It may freeze the account, and it may send the money to your haven, and nowhere else.</p>
+          <button type="button" className="btn line" onClick={() => setAsleep(false)}>Wake up</button>
+        </div>
+      )}
+      {letters.length > 0 && (
+        <ul className="letters" aria-label="Messages from the Sentinel" aria-live="polite">
+          {letters.map((l) => <li key={l}>{l}</li>)}
+        </ul>
+      )}
+      {stage === "race" && !asleep && (
         <ul className="choices" aria-label="Your moves">
           <Move name="It wasn't me" gold busy={!!busy} onClick={() => defend("stop")}>Calls off everything, voids every signature made so far, and freezes the account for a day. One tap, one signature.</Move>
           <Move name="Call off this payment" busy={!!busy} onClick={() => defend("cancel")}>Only stops this one. The thief can queue another.</Move>
           <Move name="Ask a guardian" busy={!!busy || frozen || triedFrozen} onClick={() => defend("guardian")}>One guardian can freeze the account for a day, once a week. It buys time and nothing else.</Move>
           <Move name="Send it all to the haven" busy={!!busy} onClick={() => defend("haven")}>Moves everything to the account whose key the thief can't have.</Move>
+          <Move name="Sleep through it" busy={!!busy} onClick={() => setAsleep(true)}>Do nothing at all, and let your Sentinel handle it.</Move>
         </ul>
       )}
       {stage === "saved" && board && (
         <div className="note good" role="status">
-          <p><strong>You kept {xlm(kept)} of 1,000 XLM.</strong> The thief left with the instant budget and came back for the rest in vain.</p>
+          <p><strong>You kept {xlm(kept)} of 1,000 XLM.</strong> {asleep ? "And you never woke up. The Sentinel froze the account, waited for you as long as it could, and then moved the money to your haven." : "The thief left with the instant budget and came back for the rest in vain."}</p>
         </div>
       )}
       {stage === "lost" && <p className="note bad" role="status"><strong>The thief got away with it.</strong> {triedFrozen ? "The freeze ran out before anybody called the payment off." : "The wait was over and nobody had said a word."} A real account waits three days for this, and the Sentinel writes to you in the first minute.</p>}
@@ -140,7 +179,7 @@ function Drill({ onAlarm, onCalm }: { onAlarm(): void; onCalm(): void }) {
         <ol className="steps log" aria-label="What happened" data-testid="events">
           {events.map((e) => (
             <li key={e.hash} className={e.who}>
-              <span><b>{{ thief: "Thief", you: "You", setup: "Setup" }[e.who]}</b> {e.text}</span>
+              <span><b>{{ thief: "Thief", you: "You", setup: "Setup", sentinel: "Sentinel" }[e.who]}</b> {e.text}</span>
               <TxLink hash={e.hash} />
               {e.refusal && <small className="goldtext">Refused. {meaning(e.refusal)}</small>}
             </li>
@@ -196,15 +235,17 @@ const TIERS = [
   ["The printed sheet", "Gives you a new key and ends every dispute", "Nothing", "Nobody. It works once"],
 ] as const;
 
+const POWERS = ["At once", "Only after waiting", "Who can stop it"];
+
 function Ladder() {
   return (
     <section className="panel wide">
       <h2>Each key answers to a colder one</h2>
       <p>The easier a key is to steal, the less it can do that nobody can undo. If your key and your guardians keep overruling each other, the account can't know who is honest. So for 30 days the money can only go to the haven.</p>
       <div className="scrollx">
-        <table className="table">
-          <thead><tr><th>Who</th><th>At once</th><th>Only after waiting</th><th>Who can stop it</th></tr></thead>
-          <tbody>{TIERS.map(([who, ...cells]) => <tr key={who}><th scope="row" className="goldtext">{who}</th>{cells.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody>
+        <table className="table stack">
+          <thead><tr><th>Who</th>{POWERS.map((p) => <th key={p}>{p}</th>)}</tr></thead>
+          <tbody>{TIERS.map(([who, ...cells]) => <tr key={who}><th scope="row" className="goldtext">{who}</th>{cells.map((c, i) => <td key={i} data-label={POWERS[i]}>{c}</td>)}</tr>)}</tbody>
         </table>
       </div>
       <p className="small">These are the account's own rules, checked by the contract on every signature. The times are for a real account, whose day has 24 hours.</p>
