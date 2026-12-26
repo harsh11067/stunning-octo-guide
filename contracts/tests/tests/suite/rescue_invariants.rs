@@ -12,6 +12,7 @@ use quanta_account_v2::{
 };
 use quanta_tests::{v2::*, Ed, Pq, Wots};
 use soroban_sdk::vec as svec;
+use std::collections::BTreeSet;
 
 #[derive(Clone, Copy, Debug)]
 enum Who {
@@ -42,6 +43,7 @@ enum What {
     NoCanary,
     Sunset(u32),
     Sheet,
+    TwoKeys(bool),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -50,6 +52,7 @@ enum Op {
     Queue(Who, As, i128),
     Open(u64),
     Early(Who, As, u64),
+    Confirm(Who, As, u64),
     Cancel(Who, As, u64),
     Stop(Who, As),
     Freeze(Who, As),
@@ -83,14 +86,15 @@ fn by() -> impl Strategy<Value = As> {
 }
 fn what() -> impl Strategy<Value = What> {
     prop_oneof![
-        Just(What::Haven),
-        (0..300i128).prop_map(What::BudgetTo),
-        Just(What::Trust),
-        Just(What::Untrust),
-        Just(What::Guardians),
-        Just(What::NoCanary),
-        (900_000..1_100_000u32).prop_map(What::Sunset),
-        Just(What::Sheet),
+        1 => Just(What::Haven),
+        1 => (0..300i128).prop_map(What::BudgetTo),
+        1 => Just(What::Trust),
+        1 => Just(What::Untrust),
+        1 => Just(What::Guardians),
+        1 => Just(What::NoCanary),
+        1 => (900_000..1_100_000u32).prop_map(What::Sunset),
+        1 => Just(What::Sheet),
+        3 => any::<bool>().prop_map(What::TwoKeys),
     ]
 }
 fn op() -> impl Strategy<Value = Op> {
@@ -100,6 +104,7 @@ fn op() -> impl Strategy<Value = Op> {
         6 => (who(), by(), 1..3_000i128).prop_map(|(w, b, n)| Op::Queue(w, b, n)),
         6 => id().prop_map(Op::Open),
         2 => (who(), by(), id()).prop_map(|(w, b, i)| Op::Early(w, b, i)),
+        5 => (who(), by(), id()).prop_map(|(w, b, i)| Op::Confirm(w, b, i)),
         3 => (who(), by(), id()).prop_map(|(w, b, i)| Op::Cancel(w, b, i)),
         1 => (who(), by()).prop_map(|(w, b)| Op::Stop(w, b)),
         2 => (who(), by()).prop_map(|(w, b)| Op::Freeze(w, b)),
@@ -123,11 +128,30 @@ fn op() -> impl Strategy<Value = Op> {
     ]
 }
 
+/// Only what gets money out. Spread over every kind of move, the few steps of
+/// one payment hardly ever meet.
+fn payment() -> impl Strategy<Value = Op> {
+    let who = || prop_oneof![Just(Who::C), Just(Who::P), Just(Who::S)];
+    let by = || prop_oneof![4 => Just(As::Classical), 4 => Just(As::Owner), 1 => (1..3usize).prop_map(As::Guardians)];
+    let id = || 1..5u64;
+    prop_oneof![
+        2 => (who(), 1..150i128).prop_map(|(w, n)| Op::Pay(w, n)),
+        4 => (who(), by(), 1..50i128).prop_map(|(w, b, n)| Op::Queue(w, b, n)),
+        6 => (who(), by(), id()).prop_map(|(w, b, i)| Op::Confirm(w, b, i)),
+        4 => id().prop_map(Op::Open),
+        1 => (who(), by(), id()).prop_map(|(w, b, i)| Op::Early(w, b, i)),
+        1 => Just(Op::AddSession(Who::Cp)),
+        2 => Just(Op::Advance(DAY / 2, 100)),
+    ]
+}
+
 #[derive(Clone, Debug)]
 struct Shadow {
     tier: Tier,
     ready: When,
     change: Option<Change>,
+    /// Which keys really signed for it, whatever they claimed to be.
+    keys: BTreeSet<&'static str>,
 }
 
 struct Fight {
@@ -205,6 +229,7 @@ impl Fight {
                 let s = self.seed();
                 Change::BreakGlass(Wots::new(s).root_n(&self.v.env))
             }
+            What::TwoKeys(on) => Change::TwoKeys(on),
         }
     }
 
@@ -223,7 +248,9 @@ impl Fight {
 
         // J1, J2, J5, J7: every way out, and nothing but those.
         match op {
-            Op::Pay(_, n) if ok => {
+            Op::Pay(w, n) if ok => {
+                let hot = matches!(w, Who::C | Who::S);
+                prop_assert!(!(before.two_keys && hot), "J13: Ed25519 paid alone");
                 prop_assert!(!shut, "paid while shut");
                 prop_assert_eq!(leaked, n);
                 let b = self.v.client().budgets().get(0).unwrap();
@@ -236,7 +263,15 @@ impl Fight {
             }
             Op::Open(id) if ok => {
                 prop_assert!(!shut, "J2: executed while shut");
-                prop_assert!(items_before[&id].ready.reached(&self.v.env), "J2");
+                let item = &items_before[&id];
+                prop_assert!(item.ready.reached(&self.v.env), "J2");
+                let thief = &self.v.thief;
+                let known = before.trusted.contains(thief) || before.haven.as_ref() == Some(thief);
+                prop_assert!(
+                    !before.two_keys || known || item.keys.len() > 1,
+                    "J13: only {:?} wanted it",
+                    item.keys
+                );
             }
             Op::Early(_, a, _) if ok => {
                 prop_assert!(!shut && matches!(a, As::Guardians(2..)));
@@ -293,6 +328,9 @@ impl Fight {
         if after.breakglass_root != before.breakglass_root {
             prop_assert!(new_owner || matches!(change, Some(Change::BreakGlass(_))));
         }
+        if before.two_keys && !after.two_keys {
+            prop_assert!(matches!(change, Some(Change::TwoKeys(false))));
+        }
         prop_assert!(after.classical_sunset <= before.classical_sunset);
         prop_assert!(after.lockdown == before.lockdown || shut_reason(&before));
         prop_assert!(after.phase as u32 >= before.phase as u32);
@@ -308,6 +346,7 @@ impl Fight {
         // J7: a helper changes nothing but the freeze.
         if let Op::Queue(_, As::Helper, _)
         | Op::Early(_, As::Helper, _)
+        | Op::Confirm(_, As::Helper, _)
         | Op::Cancel(_, As::Helper, _)
         | Op::Stop(_, As::Helper)
         | Op::Unfreeze(_, As::Helper)
@@ -342,7 +381,14 @@ impl Fight {
             prop_assert!(!ok, "forged");
         }
 
-        self.follow(&after)
+        self.follow(&after)?;
+        if let (true, Op::Queue(w, a, _)) = (ok, op) {
+            self.items.values_mut().last().unwrap().keys = keys(w, a);
+        }
+        if let (true, Op::Confirm(w, a, id)) = (ok, op) {
+            self.items.get_mut(&id).unwrap().keys.extend(keys(w, a));
+        }
+        Ok(())
     }
 
     /// Brings the shadow up to date, checking each new entry's delay (J4).
@@ -364,18 +410,23 @@ impl Fight {
                     tier: q.tier,
                     ready: q.ready,
                     change: None,
+                    keys: BTreeSet::new(),
                 };
                 self.items.insert(q.id, s);
             }
         }
         for p in c.pending().iter() {
             if let std::collections::btree_map::Entry::Vacant(new) = self.items.entry(p.id) {
-                let days = delay_days(&p.change, p.tier).unwrap();
+                let mut days = delay_days(&p.change, p.tier).unwrap();
+                if cfg.two_keys && p.tier == Tier::Owner {
+                    days = days.max(14);
+                }
                 prop_assert_eq!(&p.ready, &When::after(env, days * DAY));
                 let s = Shadow {
                     tier: p.tier,
                     ready: p.ready,
                     change: Some(p.change),
+                    keys: BTreeSet::new(),
                 };
                 new.insert(s);
             }
@@ -413,6 +464,7 @@ impl Fight {
             }
             Op::Open(id) => v.open(id).is_ok(),
             Op::Early(w, a, id) => self.act(w, a, "release_early", |by| (by, id)),
+            Op::Confirm(w, a, id) => self.act(w, a, "confirm", |by| (by, id)),
             Op::Cancel(w, a, id) => self.act(w, a, "cancel", |by| (by, id)),
             Op::Stop(w, a) => self.act(w, a, "stop", |by| (by,)),
             Op::Freeze(w, a) => self.act(w, a, "freeze", |by| (by,)),
@@ -498,6 +550,17 @@ impl Fight {
     }
 }
 
+fn keys(w: Who, a: As) -> BTreeSet<&'static str> {
+    let list: &[_] = match (a, w) {
+        (As::Guardians(_), _) => &["guardians"],
+        (As::Classical | As::Owner, Who::C) => &["Ed25519"],
+        (As::Classical | As::Owner, Who::P) => &["ML-DSA"],
+        (As::Classical | As::Owner, Who::Cp) => &["Ed25519", "ML-DSA"],
+        _ => &[],
+    };
+    list.iter().copied().collect()
+}
+
 fn tier(a: As) -> Tier {
     match a {
         As::Classical => Tier::Classical,
@@ -518,6 +581,15 @@ proptest! {
         max_shrink_iters: 400,
         ..Default::default()
     })]
+    /// The same, but the owner asks for two keys from the start.
+    #[test]
+    fn no_sequence_of_moves_makes_two_keys_out_of_one(ops in prop::collection::vec(payment(), 1..40)) {
+        let mut f = Fight::new();
+        f.step(Op::Propose(Who::Cp, As::Owner, What::TwoKeys(true)))?;
+        for op in ops {
+            f.step(op)?;
+        }
+    }
     #[test]
     fn no_sequence_of_moves_breaks_the_vault(ops in prop::collection::vec(op(), 1..60)) {
         let mut f = Fight::new();

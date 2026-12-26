@@ -1,4 +1,4 @@
-//! Every cell of the sufficiency matrix, read from `architecture.md` §2.5 so
+//! Every cell of the sufficiency matrix, read from `docs/ARCHITECTURE.md` §2.5 so
 //! that the document and the contract can't drift apart.
 
 use quanta_account::{SessionKey, SessionParams};
@@ -6,7 +6,7 @@ use quanta_shared::PqAlg;
 use quanta_tests::*;
 use soroban_sdk::{vec, Address, IntoVal};
 
-const DOC: &str = include_str!("../../../../architecture.md");
+const DOC: &str = include_str!("../../../../docs/ARCHITECTURE.md");
 const KINDS: [&str; 6] = ["C", "P", "C+P", "S", "S*", "B"];
 
 fn rows() -> Vec<(String, Vec<Vec<String>>)> {
@@ -25,7 +25,7 @@ fn rows() -> Vec<(String, Vec<Vec<String>>)> {
             (phase, cells)
         })
         .collect();
-    assert_eq!(rows.len(), 5, "matrix not found in architecture.md");
+    assert_eq!(rows.len(), 5, "matrix not found in docs/ARCHITECTURE.md");
     rows
 }
 

@@ -1,6 +1,6 @@
 # QuantaSwitch v2 — TEACH-V2.md
 
-The new ideas in v2, explained from first principles, each with a one-line version for judges. Read `teach.md` (v1) first for ML-DSA, the canary, custom accounts and WOTS.
+The new ideas in v2, explained from first principles, each with a one-line version for judges. Read [LEARN.md](../LEARN.md) (v1) first for ML-DSA, the canary, custom accounts and WOTS.
 
 ---
 

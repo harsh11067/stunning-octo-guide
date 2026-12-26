@@ -1,6 +1,6 @@
-# QuantaSwitch — architecture.md
+# Architecture
 
-This is the system design: components, contract storage and APIs, the authorization matrix, sequence flows, cost model, threat model and deployment. Names here are canonical. `readme.md`, `tests.md` and `frontend.md` use the same ones.
+This is the system design: components, contract storage and APIs, the authorization matrix, sequence flows, cost model, threat model and deployment. Names here are canonical. It describes version 1; [version 2](./v2/README.md) and the [Lifeboat](./LIFEBOAT.md) have pages of their own.
 
 ---
 
@@ -387,7 +387,7 @@ sequenceDiagram
 
 ## 8. Cost
 
-Measured on testnet: [`docs/BENCHMARKS.md`](./docs/BENCHMARKS.md). Every operation stays under 4% of the network's CPU limit.
+Measured on testnet: [`docs/BENCHMARKS.md`](./BENCHMARKS.md). Every operation stays under 4% of the network's CPU limit.
 
 | Signature | Bytes | Work |
 |---|---|---|
@@ -428,7 +428,7 @@ Rules: re-simulate after signing (always). Record CPU instructions, memory bytes
 | T19 | Tricking the sponsor into spending its own funds | Strict simulation, no source-account credentials, fee ceiling | Fee float |
 | T20 | False security claims | `Honest limits` section; envelopes/consensus still Ed25519; testnet; unaudited | — |
 
-**Invariants** (enforced in tests, see `tests.md`):
+**Invariants** (enforced in tests, see [TESTING.md](./TESTING.md)):
 - I1. `phase` only moves forward: Classical → Armed → Hybrid → PostQuantum. Only recovery can change keys without the current P.
 - I2. If `lockdown.is_some()`, no auth containing a classical-only signature succeeds.
 - I3. Once `lockdown ∈ {CanaryTripped, Sunset}`, it never becomes `None`.

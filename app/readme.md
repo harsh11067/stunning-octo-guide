@@ -10,7 +10,7 @@ npm run app:test      # browser tests; `chain` and `live` send testnet transacti
 |---|---|
 | `src/story` | The front page. Loads neither the Stellar SDK nor any key code |
 | `src/console` | The ceremony and the account |
-| `src/pages` | Radar, Canary, Recovery, Network, Learn, Build and Proof. Each loads on its own |
+| `src/pages` | Radar, Canary, Rescue, Lifeboat, Releases, Recovery, Network, Learn, Build and Proof. Each loads on its own |
 | `src/snippets` | The code on the Build page. Type-checked with the app, and `npx tsx` runs it |
 | `src/lib` | `net.ts`, `account.ts`, `canary.ts`, `recovery.ts` and `activity.ts` talk to the network |
 | `src/lib/vault.ts` | Keys at rest: AES-256-GCM, opened by a passkey (PRF) or a password (scrypt) |

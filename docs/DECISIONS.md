@@ -67,6 +67,18 @@ A `G...` guardian can be forged by the very attacker that lockdown is about. Onc
 
 **28. A freeze buys a day, and people sleep longer.** The Sentinel may freeze once a week. An owner who is away for three days would still lose the queue. So it has a last step: when the Ed25519 key is emptying the account and one day is left, it moves the money to the owner's haven. It can do that only if the owner gave it the right, and the worst a false alarm does is put the owner's money in the owner's own cold account. An owner who really wants to move that much starts the payment with the ML-DSA key, and the Sentinel leaves it alone.
 
+**29. In two-key mode, silence means that nothing happens.** Until now every defence of version 2 ended with "if somebody notices in time". So an owner can ask that money for an unknown address needs two different kinds of key. The Ed25519 key alone then pays nobody, not even small amounts, and a queued theft that nobody notices just runs out. The haven and trusted addresses are exempt, because the owner named them in advance and after a delay. It is a choice and not the default, because it makes every new recipient more work.
+
+**30. A key can't turn the second one off quickly.** With the mode on, every change by the owner's key that loosens something waits at least 14 days, not only the switch itself. Otherwise a thief would name themself a trusted address after three.
+
+**31. A second key has to be a second signature.** A caller says which key they act for, and the ML-DSA key could always act for the weaker one. For cancelling that is harmless. For agreeing it isn't: one stolen key would have counted as two. We found this in our own review, hours after writing it. Now paying in the name of the Ed25519 key needs its signature.
+
+**32. The Lifeboat is a race, and we say so.** Only the protocol can make a `G…` account safe. We could have waited for CAP-72. A contract that carries the money away when a canary trips is worse than that, and it exists today. It can send to one address only, has no admin, and lets anyone do the rescue, because the owner may be asleep and our server may be down.
+
+**33. A distress call pays nothing.** Whoever carries a Lifeboat after a canary trip may earn up to 1%. After a distress call nobody does, or a crew could earn money by calling it.
+
+**34. The backup watchtower knows nothing and needs nothing.** It runs on GitHub's schedule without a secret, finds boarded accounts from the ledger, and lets Friendbot pay the fees. So it can be copied by anyone, and nobody can blackmail it.
+
 ## Practical
 
 - **Sessions** are "classical" because of their key type, not because of a flag someone could set wrong. ML-DSA sessions survive lockdown; Ed25519 sessions don't.
@@ -79,7 +91,7 @@ A `G...` guardian can be forged by the very attacker that lockdown is about. Onc
 
 - An Armed account can lose its remaining Ed25519 allowance until lockdown. `quantum_at_risk()` returns that number.
 - If guardians are off and the owner loses the ML-DSA key *and* the break-glass phrase, nobody can recover the account.
-- v2: whatever fits into the instant budget is gone before anyone can react. Everything else is safe only if somebody looks before the delay ends.
+- v2: whatever fits into the instant budget is gone before anyone can react. Everything else is safe only if somebody looks before the delay ends, or if two-key mode is on.
 - v2: the haven receives tokens. A deposit in a lending protocol has to be withdrawn first, and a token that refuses the transfer stays behind.
 - v2: if a thief has the owner's key, a majority of the guardians and the sheet, nothing is left to stop them.
 - v2: accounts of version 1 can't become version 2. They have no upgrade function. The balance has to move.

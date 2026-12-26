@@ -1,4 +1,6 @@
-# QuantaSwitch — idea.md
+# QuantaSwitch: idea
+
+> Written before the code, and kept as it was. Open boxes here were settled later. What was built is in the [README](../../README.md), and what wasn't is in [LIMITS.md](../LIMITS.md).
 
 > **Commit to post-quantum today. Switch in one ledger when Q-Day comes.**
 >

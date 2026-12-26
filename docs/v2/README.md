@@ -25,6 +25,9 @@ These are the design documents of version 2, written before the code. This page 
 | On-chain theft reports that a stolen Ed25519 key can't file | `contracts/incident-registry` |
 | Differential Authorization Replay: the same 19,696 requests put to the old and the new code | `tools/dar`, `scripts/release-dossier.sh`, `releases/` |
 | Sentinel: fixed rules that freeze, rescue or pin | `packages/watchtower` |
+| Two-key mode: an unknown address gets money only if two different keys agree | `contracts/quanta-account-v2`, `Change::TwoKeys`, `confirm` |
+| Lifeboat for ordinary accounts, not in the plan | `contracts/lifeboat`, [LIFEBOAT.md](../LIFEBOAT.md) |
+| A backup watchtower that runs without our computers | `.github/workflows/watchtower.yml` |
 | Dormancy plans for ordinary accounts (CAP-21) | `packages/sdk/src/dormancy.ts` |
 | Security stages, computed by the account itself | `security_stage` |
 | Rescue and Releases pages, dormancy plans on the Recovery page | `app` |
@@ -33,7 +36,7 @@ These are the design documents of version 2, written before the code. This page 
 
 | Part | Why |
 |---|---|
-| Shield mode for G accounts | Needs CAP-72, which is a draft |
+| Shield mode for G accounts | Needs CAP-72, which is a draft without a protocol version. The [Lifeboat](../LIFEBOAT.md) is what is possible without it |
 | `require_external_auth`, native custom payloads | CAP-89 and CAP-90 are drafts. Our envelope does the job inside the contract |
 | Moving a v1 account to v2 in place | v1 has no upgrade function, on purpose. Its owner moves the balance to a new account |
 | Guardian quorums in one entry (CAP-71), guardians checked with CAP-68 | Not started |
@@ -43,4 +46,4 @@ These are the design documents of version 2, written before the code. This page 
 
 ## Where the build differs from the plan
 
-The reasons are in [DECISIONS](../DECISIONS.md), 16 to 28. The proof rows are numbered 35 to 56, as in the plan, but some were split or renamed. `readme.md` has the real list.
+The reasons are in [DECISIONS](../DECISIONS.md), 16 to 34. The proof rows are numbered as in the plan, but some were split or renamed. [PROOF.md](../PROOF.md) has the real list.

@@ -1,4 +1,4 @@
-//! Adversarial suite for the QuantaSwitch contracts. See `tests.md`.
+//! Adversarial suite for the QuantaSwitch contracts. See `docs/TESTING.md`.
 mod arming;
 mod breakglass;
 mod canary;

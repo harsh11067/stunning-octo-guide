@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.wasm binary
+*.jpg binary
+*.webp binary
+app/public/scene/quanta-scene.js linguist-generated
+packages/sdk/src/specs.generated.ts linguist-generated
+proof.json linguist-generated
+releases/** linguist-generated
+vectors/** linguist-generated

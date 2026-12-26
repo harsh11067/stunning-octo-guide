@@ -148,7 +148,7 @@ function Drill({ onAlarm, onCalm }: { onAlarm(): void; onCalm(): void }) {
         <div className="race">
           <p className="big-figure" role="timer" aria-label={`${left} seconds left`} data-testid="countdown">{left > 0 ? `0:${`${Math.min(left, 59)}`.padStart(2, "0")}` : "0:00"}</p>
           <p>
-            until {xlm(item && board ? board.waiting : 0n)} XLM leave. On a real account you would have three days.
+            {keys === "two" ? <>until the wait is over. The thief has asked for {xlm(board?.waiting ?? 0n)} XLM.</> : <>until {xlm(board?.waiting ?? 0n)} XLM leave.</>} On a real account you would have three days.
             {frozen && <span className="goldtext"> Frozen for {Math.ceil((board!.frozenUntil! - now) / 1_000)} more seconds. The payment still waits.</span>}
           </p>
         </div>

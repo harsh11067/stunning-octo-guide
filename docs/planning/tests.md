@@ -1,8 +1,10 @@
-# QuantaSwitch — tests.md
+# QuantaSwitch: tests
+
+> Written before the code, and kept as it was. Open boxes here were settled later. What was built is in the [README](../../README.md), and what wasn't is in [LIMITS.md](../LIMITS.md).
 
 Security code earns trust through adversarial tests, not happy paths. This file defines every test layer, the exact cases, the invariants, and how results become evidence for judges.
 
-> This is the test **plan**. What exists today, with results, is in [`docs/TESTING.md`](./docs/TESTING.md).
+> This is the test **plan**. What exists today, with results, is in [`docs/TESTING.md`](../TESTING.md).
 
 ## Test pyramid
 

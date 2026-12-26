@@ -1,6 +1,6 @@
-19696 decisions, 815 allowed by the old code
+19696 decisions, 801 allowed by the old code
 no → yes   0
 yes → no   0
 other reason for a no   0
 storage readable both ways   true
-report hash   9d643331ce35c52858e57cac58a22ff78f709ac85348c743a47cd11d506a8e1d
+report hash   4a7a457e1fe29b0df63b1d8ae0c69a0f8e9a0348e9b8f35730a3b1a30fed4d79

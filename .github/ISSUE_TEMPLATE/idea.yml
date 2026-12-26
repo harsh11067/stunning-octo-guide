@@ -1,0 +1,14 @@
+name: Idea
+description: Something the project should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Who has which problem?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What could help?

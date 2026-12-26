@@ -9,6 +9,7 @@
 //! | + Lockdown     | S*, P, C+P   | P, C+P                 | P, C+P     | P, C+P        |
 //!
 //! `S*`: ML-DSA sessions only. ¹ P alone can only protect; queueing takes both.
+//! Whoever queues or confirms as `By::Classical` needs C, in every phase.
 //! Break-glass (B) authorizes exactly one call to `breakglass_rotate`, and
 //! nothing else authorizes that call.
 //!
@@ -87,6 +88,10 @@ impl CustomAccountInterface for QuantaAccountV2 {
                 env.crypto().ed25519_verify(&key, &msg, &sig);
             }
             QuantaSig::Pq(p) => {
+                // Else one stolen key could count as two in `two_keys` mode.
+                if request.classical_pays {
+                    return Err(QuantaError::InsufficientSignature);
+                }
                 let allowed = match cfg.phase {
                     Phase::PostQuantum => true,
                     Phase::Armed if !request.configures => true,
@@ -130,6 +135,8 @@ struct Request {
     owner_tier: bool,
     /// Adds to the queue.
     queues: bool,
+    /// Does so in the name of the Ed25519 key.
+    classical_pays: bool,
     /// Contains `self.breakglass_rotate(..)`.
     breakglass: bool,
     /// Touches this contract at all.
@@ -153,6 +160,7 @@ impl Request {
             configures: false,
             owner_tier: false,
             queues: false,
+            classical_pays: false,
             breakglass: false,
             own: false,
         };
@@ -218,7 +226,7 @@ impl Request {
             || is("pin");
         self.queues |= queues;
         match by {
-            Some(By::Classical) if rescue => {}
+            Some(By::Classical) if rescue => self.classical_pays |= queues,
             Some(By::Owner) if rescue => self.owner_tier = true,
             _ if is("revoke_session") => self.owner_tier = true,
             _ => self.configures = true,
@@ -296,6 +304,10 @@ fn session(
         }
         if !lockdown::classical_trusted(env, cfg) {
             return Err(QuantaError::LockedDown);
+        }
+        // Its public key is on chain, so whoever breaks Ed25519 has it too.
+        if cfg.two_keys {
+            return Err(QuantaError::UseQueue);
         }
     }
     if request.own || request.external {

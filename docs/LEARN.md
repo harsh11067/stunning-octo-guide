@@ -1,4 +1,4 @@
-# QuantaSwitch — teach.md
+# The ideas, from first principles
 
 Everything you need to understand to build, defend and pitch QuantaSwitch. Read it in order the first time. Each section ends with **"Say it to a judge"**, a one-line version you can use in the demo or Q&A.
 

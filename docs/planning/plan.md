@@ -1,4 +1,6 @@
-# QuantaSwitch — plan.md
+# QuantaSwitch: plan
+
+> Written before the code, and kept as it was. Open boxes here were settled later. What was built is in the [README](../../README.md), and what wasn't is in [LIMITS.md](../LIMITS.md).
 
 ## Clock
 - **Hard deadline:** Dec 29, 2026, 20:00 UTC = **Dec 30, 01:30 IST**.

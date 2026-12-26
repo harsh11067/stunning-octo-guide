@@ -439,11 +439,12 @@ async function asleep() {
   const theft = ok("58b", "the thief queues 600 XLM. Nobody is watching, and nobody answers", await hot.queueTransfer(token, thief.publicKey(), 600n * XLM, v.c));
   await v.refused("58c", "the thief confirms their own payment", "NotAllowedForTier", await hot.signRefused("confirm", { by: By.classical, id: theft.id }, v.c));
   const mine = ok("59", "the owner queues 200 XLM", await hot.queueTransfer(token, v.payer.publicKey(), 200n * XLM, v.p));
-  ok("59a", "two guardians confirm the owner's payment", await hot.byGuardians("confirm", { id: mine.id }, v.guards));
+  await v.refused("59a", "a thief who has only the ML-DSA key claims to be the Ed25519 key, and confirms it", "InsufficientSignature", await v.signCall("confirm", { by: By.classical, id: mine.id }, v.p));
+  ok("59b", "two guardians confirm the owner's payment", await hot.byGuardians("confirm", { id: mine.id }, v.guards));
   const queue = await hot.queue();
   await until(queue.reduce((a, b) => (b.ready.secs > a.secs ? b.ready : a), queue[0]!.ready));
   await v.refused("58d", "the delay is over and still nobody has stopped the theft, but it can't leave", "NotConfirmed", v.bare("execute_queued", { id: theft.id }));
-  ok("59b", "the confirmed payment leaves", await hot.executeQueued(mine.id));
+  ok("59c", "the confirmed payment leaves", await hot.executeQueued(mine.id));
   const off = ok("60", "a thief with BOTH keys turns two-key mode off: it has to wait 14 days", await hot.propose({ tag: "TwoKeys", values: [false] }, v.cp));
   const wait = (await hot.pending()).find((p) => p.id === off.id)!.ready.secs - BigInt((await server.getLatestLedger()).closeTime);
   if (wait < 12n * 20n) throw new Error(`it waits only ${wait} seconds`);

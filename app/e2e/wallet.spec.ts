@@ -148,6 +148,20 @@ test("the real extension connects, refuses, locks, switches network and moves an
       await refused.getByRole("button", { name: "Cancel" }).click();
       await expect(app.getByText("You didn't approve this in your wallet")).toBeVisible();
 
+      await test.step("the same account boards the Lifeboat with one signature", async () => {
+        const boat = await context.newPage();
+        await boat.goto("/#/lifeboat");
+        await button(boat, "Take it from my wallet").click();
+        await expect(boat.getByRole("heading", { name: "This account has no lifeboat" })).toBeVisible();
+        // The haven is the account that was armed a moment ago.
+        await expect(boat.getByLabel("Haven")).toHaveValue(/^C[A-Z2-7]{55}$/);
+        const ask = await popup(context, () => button(boat, "Board with my wallet").click());
+        await ask.getByTestId("sign-transaction-sign").click();
+        await expect(boat.getByTestId("aboard")).toContainText("Nothing is wrong", { timeout: 60_000 });
+        await expect(boat.getByTestId("aboard")).toContainText(/9,99\d(\.\d+)? XLM/);
+        await boat.close();
+      });
+
       context.on("page", (p) => void p.getByTestId("sign-transaction-sign").click().catch(() => undefined));
       await button(app, "Move everything").click();
       await expect(app.getByTestId("risk")).toHaveText("100 XLM", { timeout: 120_000 });

@@ -1,5 +1,5 @@
 //! Random operation sequences with real signatures, honest and forged. After
-//! every step the invariants of `architecture.md` §9 must hold.
+//! every step the invariants of `docs/ARCHITECTURE.md` §9 must hold.
 
 use proptest::prelude::*;
 use quanta_account::{

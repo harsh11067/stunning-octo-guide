@@ -41,7 +41,7 @@ jobs:
       - name: Interop vectors are up to date
         run: npx tsx scripts/gen-vectors.ts && git diff --exit-code vectors
       - name: Generated docs match proof.json
-        run: npm run docs:render && git diff --exit-code readme.md docs/BENCHMARKS.md
+        run: npm run docs:render && git diff --exit-code README.md docs/PROOF.md docs/BENCHMARKS.md
   app:
     runs-on: ubuntu-24.04
     env:

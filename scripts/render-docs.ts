@@ -1,4 +1,4 @@
-/** Fills the generated tables in readme.md and docs/BENCHMARKS.md from proof.json. */
+/** Fills the generated tables in README.md, docs/PROOF.md and docs/BENCHMARKS.md from proof.json. */
 import { readFileSync, writeFileSync } from "node:fs";
 
 interface Row {
@@ -33,12 +33,25 @@ const table = (run: { generated_at: string; rows: Row[] }) =>
     "|---|---|---|---|",
     ...run.rows.map((r) => `| ${r.id} | ${r.name} | ${r.expect === "ok" ? "✅" : `❌ \`${r.error}\``} | ${link(r)} |`),
   ].join("\n");
-fill("readme.md", "proof", table(proof));
-fill("readme.md", "proof-v2", table(proof.v2));
+fill("docs/PROOF.md", "proof", table(proof));
+fill("docs/PROOF.md", "proof-v2", table(proof.v2));
+
+const all = [...proof.rows, ...proof.v2.rows];
+fill(
+  "README.md",
+  "numbers",
+  [
+    "| | |",
+    "|---|---|",
+    `| **${all.length}** | steps of two demos on testnet. ${all.filter((r) => r.tx).length} have a transaction you can open, the others are refused before they become one |`,
+    `| **${all.filter((r) => r.expect !== "ok").length}** | of them are attacks and mistakes, each refused with exactly the expected error |`,
+    `| **49.1 billion XLM** | guarded by Ed25519 alone on Mainnet, counted from one complete ledger |`,
+  ].join("\n"),
+);
 
 const c = (id: string) => `[\`${id}\`](https://stellar.expert/explorer/testnet/contract/${id})`;
 fill(
-  "readme.md",
+  "docs/PROOF.md",
   "contracts",
   [
     "| Contract | ID |",
@@ -57,7 +70,7 @@ fill(
 
 const live = proof.v2.contracts;
 fill(
-  "readme.md",
+  "docs/PROOF.md",
   "contracts-v2",
   [
     "| Contract | ID |",

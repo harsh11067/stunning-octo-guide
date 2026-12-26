@@ -2,8 +2,8 @@
 //! want it. If nobody watches and nobody answers, it stays where it is.
 
 use crate::{code2, fails2, E2};
-use quanta_account_v2::{shared_v2::Tier, By, Change};
-use quanta_tests::v2::*;
+use quanta_account_v2::{shared_v2::Tier, By, Change, SessionKey};
+use quanta_tests::{v2::*, Ed, Pq};
 use soroban_sdk::{vec, IntoVal};
 
 fn careful(v: V2) -> V2 {
@@ -182,4 +182,49 @@ fn confirming_is_no_mere_protection() {
     let ctx = vec![&v.env, v.w.ctx(&v.acct, "confirm", args)];
     assert_eq!(v.check(v.p(), &ctx).err(), code2(E2::InsufficientSignature));
     v.check(v.cp(), &ctx).unwrap();
+}
+
+/// `By::Classical` is what the caller says. A thief with the ML-DSA key alone
+/// could else start a payment as the one key and agree to it as the other.
+#[test]
+fn one_key_cannot_pretend_to_be_two() {
+    for v in [V2::armed(), V2::post_quantum()] {
+        let v = careful(v);
+        let before = v.mine();
+        let id = v.queued(v.p(), By::Owner, &v.thief, 5);
+        assert!(v.queue(v.p(), By::Classical, &v.thief, 5).is_err());
+        assert!(confirm(&v, v.p(), By::Classical, id).is_err());
+        let args = (By::Classical, id).into_val(&v.env);
+        let ctx = vec![&v.env, v.w.ctx(&v.acct, "confirm", args)];
+        assert_eq!(v.check(v.p(), &ctx).err(), code2(E2::InsufficientSignature));
+        v.advance(DAY);
+        fails2!(v.open(id), NotConfirmed);
+        assert_eq!((v.mine(), v.balance(&v.thief)), (before, 0));
+    }
+    // To protect in the name of a hotter key is fine, and so are both keys.
+    let v = careful(V2::armed());
+    let id = v.queued(v.p(), By::Owner, &v.thief, 5);
+    confirm(&v, v.cp(), By::Classical, id).unwrap();
+    let id = v.queued(v.c(), By::Classical, &v.thief, 5);
+    v.own(v.p(), "cancel", (By::Classical, id)).unwrap();
+}
+
+/// A session is a hot key like the others. The Ed25519 kind falls with Ed25519.
+#[test]
+fn only_a_post_quantum_session_pays_at_once() {
+    let v = V2::armed();
+    let (hot, safe) = (Ed::new(41), Pq::new(42));
+    for key in [
+        SessionKey::Ed25519(hot.pk(&v.env)),
+        SessionKey::MlDsa(safe.key_ref(&v.env)),
+    ] {
+        let p = v.session(key, 50, DAY);
+        v.own(v.cp(), "add_session", (p,)).unwrap();
+    }
+    let (old, new) = (K::S(0, &hot), K::Sp(1, &safe));
+    v.pay(K::S(0, &hot), &v.thief, 1).unwrap();
+    let v = careful(v);
+    let ctx = vec![&v.env, v.transfer_ctx(1)];
+    assert_eq!(v.check(old, &ctx).err(), code2(E2::UseQueue));
+    v.check(new, &ctx).unwrap();
 }

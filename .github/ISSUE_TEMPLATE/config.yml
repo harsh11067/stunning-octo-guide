@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a weakness in private
+    url: https://github.com/harsh11067/stunning-octo-guide/security/advisories/new
+    about: Anything that could let somebody take money or change an account.

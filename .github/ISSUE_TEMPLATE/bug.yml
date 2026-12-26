@@ -1,0 +1,30 @@
+name: Something doesn't work
+description: A mistake that isn't a security weakness
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Never paste a secret key, a recovery phrase or a recovery sheet.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      placeholder: |
+        1. npm run app
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: tx
+    attributes:
+      label: Transaction or contract on testnet, if there is one
+  - type: input
+    id: where
+    attributes:
+      label: Browser or Node version, and the commit
