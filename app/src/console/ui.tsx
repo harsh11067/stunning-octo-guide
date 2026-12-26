@@ -22,8 +22,9 @@ export function Id({ id, full = false }: { id: string; full?: boolean }) {
 }
 
 /** What is running, or what went wrong. Announced to screen readers. */
-export function Status() {
-  const { busy, error, cancel, report } = useStore();
+export function Status({ at }: { at?: string }) {
+  const { busy, error, cancel, report, at: started } = useStore();
+  if (started !== at) return null;
   return (
     <>
       <div aria-live="polite">

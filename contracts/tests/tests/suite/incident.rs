@@ -4,7 +4,13 @@ use incident_registry::{
     IncidentError, IncidentRegistry, IncidentRegistryClient, IncidentStatus, Report,
 };
 use quanta_tests::v2::*;
-use soroban_sdk::{testutils::Address as _, vec, Address, BytesN, IntoVal, String, Symbol};
+use soroban_sdk::{
+    testutils::{
+        storage::{Instance as _, Persistent as _},
+        Address as _,
+    },
+    vec, Address, BytesN, IntoVal, String, Symbol,
+};
 
 fn report(v: &V2) -> Report {
     let env = &v.env;
@@ -75,4 +81,43 @@ fn reports_are_bounded_and_not_from_the_future() {
     let mut x = report(&v);
     (0..16).for_each(|_| x.disputed_destinations.push_back(v.thief.clone()));
     assert_eq!(r.try_file(&v.acct, &x), Err(Ok(IncidentError::TooMany)));
+    let mut x = report(&v);
+    (0..16).for_each(|_| {
+        x.disputed_txs
+            .push_back(BytesN::from_array(&v.env, &[4; 32]))
+    });
+    assert_eq!(r.try_file(&v.acct, &x), Err(Ok(IncidentError::TooMany)));
+    // Sixteen of each, and a theft in this very ledger, are fine.
+    x.disputed_txs.pop_back();
+    (0..15).for_each(|_| x.disputed_destinations.push_back(v.thief.clone()));
+    x.compromised_since_ledger = v.w.now();
+    r.file(&v.acct, &x);
+}
+
+/// A report has to outlive the argument about it, and a busy registry
+/// shouldn't pay for rent it doesn't need yet.
+#[test]
+fn reports_are_kept_for_months() {
+    let v = V2::armed();
+    v.env.mock_all_auths();
+    let id = v.env.register(IncidentRegistry, ());
+    let r = IncidentRegistryClient::new(&v.env, &id);
+    let ttl = || {
+        v.env.as_contract(&id, || {
+            let s = v.env.storage();
+            let key = (Symbol::new(&v.env, "Of"), v.acct.clone());
+            let one = s.persistent().get_ttl(&key);
+            (s.instance().get_ttl(), one)
+        })
+    };
+    const DAYS: u32 = 17_280;
+    let pass = |n: u32| v.clocks(n as u64 * 5, n);
+    r.file(&v.acct, &report(&v));
+    assert_eq!(ttl(), (120 * DAYS, 120 * DAYS));
+    pass(89 * DAYS);
+    r.file(&v.acct, &report(&v));
+    assert_eq!(ttl(), (31 * DAYS, 31 * DAYS), "too early to pay again");
+    pass(2 * DAYS);
+    r.file(&v.acct, &report(&v));
+    assert_eq!(ttl(), (120 * DAYS, 120 * DAYS));
 }

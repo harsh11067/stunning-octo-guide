@@ -5,11 +5,12 @@ use crate::{bad_signature, fails2};
 use quanta_account_v2::{
     delay_days,
     shared::Phase,
-    shared_v2::{can, Cap, GuardianSet, Helper, Tier, When},
-    By, Change, Gap, Lockdown, QueueKind, SessionKey, MAX_QUEUE,
+    shared_v2::{can, Cap, CodeMode, GuardianSet, Helper, InitV2, Ring, Tier, When},
+    By, Change, Gap, Lockdown, QuantaAccountV2, QuantaAccountV2Args, QueueKind, SessionKey,
+    MAX_QUEUE,
 };
-use quanta_tests::{v2::*, Ed, Pq, Wots};
-use soroban_sdk::{token::TokenClient, vec, IntoVal};
+use quanta_tests::{v2::*, Ed, Pq, World, Wots};
+use soroban_sdk::{testutils::Address as _, token::TokenClient, vec, IntoVal};
 
 fn error(e: quanta_account_v2::QuantaError) -> soroban_sdk::Error {
     crate::code2(e).unwrap()
@@ -638,6 +639,20 @@ fn a_thief_who_sweeps_saves_the_money() {
 
 /// A token that refuses the transfer keeps nobody else's money back.
 #[test]
+fn a_sweep_takes_eight_tokens_at_most() {
+    let v = V2::armed();
+    let mut list = vec![&v.env];
+    (0..8).for_each(|_| list.push_back(v.token()));
+    v.as_helper("sweep_to_haven", (v.by_helper(), list.clone()))
+        .unwrap();
+    list.push_back(v.token());
+    fails2!(
+        v.as_helper("sweep_to_haven", (v.by_helper(), list)),
+        InvalidConfig
+    );
+}
+
+#[test]
 fn one_bad_token_does_not_stop_a_sweep() {
     let v = V2::armed();
     let not_a_token = v.w.canary.clone();
@@ -679,6 +694,48 @@ fn when_owner_and_guardians_fight_only_the_haven_is_open() {
     assert!(v.client().config().contested_until == When::PAST);
     v.queue(K::P(&new), By::Owner, &v.thief, 1).unwrap();
     assert!(v.breakglass(&v.sheet, &new, &Wots::new(7)).is_err());
+}
+
+/// The guardians help against a stolen Ed25519 key, and the owner tidies up.
+/// Neither means that owner and guardians disagree.
+#[test]
+fn only_undoing_the_owner_counts_as_a_fight() {
+    for stop in [false, true] {
+        let v = V2::armed();
+        v.recover(&[0, 1], &Pq::new(8), None).unwrap();
+        v.own(v.cp(), "recovery_veto", ()).unwrap();
+        let peace = || assert!(v.client().config().contested_until == When::PAST, "{stop}");
+        let guardians = v.by_guardians(&[0, 1]);
+
+        let mine = v.queued(v.p(), By::Owner, &v.thief, 5);
+        if stop {
+            v.own(v.p(), "stop", (By::Owner,)).unwrap();
+            assert_eq!(v.client().config().freeze.tier, Tier::Owner);
+            v.advance(DAY);
+        } else {
+            v.own(v.p(), "cancel", (By::Owner, mine)).unwrap();
+        }
+        peace();
+
+        let theirs = v.queued(v.c(), By::Classical, &v.thief, 5);
+        if stop {
+            v.guarded(&[0, 1], "stop", (guardians,)).unwrap();
+        } else {
+            v.guarded(&[0, 1], "cancel", (guardians, theirs)).unwrap();
+        }
+        peace();
+    }
+}
+
+/// The stolen key may freeze too, but only as weakly as it could without `stop`.
+#[test]
+fn stop_with_the_hot_key_freezes_once_a_week() {
+    let v = V2::armed();
+    v.own(v.c(), "stop", (By::Classical,)).unwrap();
+    assert_eq!(v.client().config().freeze.tier, Tier::Classical);
+    v.advance(DAY);
+    v.own(v.c(), "stop", (By::Classical,)).unwrap();
+    v.pay(v.p(), &v.thief, 1).unwrap();
 }
 
 #[test]
@@ -865,6 +922,35 @@ fn stages_say_what_is_missing() {
 #[should_panic]
 fn a_clock_that_runs_too_fast_is_refused() {
     V2::build(None, |_, i| i.day_secs = 9);
+}
+
+/// Each rule alone is enough to refuse, and its limit itself is allowed.
+#[test]
+fn a_broken_setup_never_becomes_an_account() {
+    type Tweak = fn(&World, &mut InitV2);
+    let deploys = |tweak: Tweak| {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            V2::build(None, tweak);
+        }))
+        .is_ok()
+    };
+    assert!(deploys(|_, i| i.day_secs = 10));
+    assert!(!deploys(|_, i| i.day_secs = 86_401));
+    assert!(!deploys(|w, i| i.classical_sunset = Some(w.now())));
+    assert!(deploys(|w, i| i.classical_sunset = Some(w.now() + 1)));
+    assert!(!deploys(|_, i| i.code = CodeMode::Following(Ring::Stable)));
+
+    // Its own haven would be no haven.
+    let v = V2::armed();
+    let at = soroban_sdk::Address::generate(&v.env);
+    let mut i = init(&v.w, &v.pq);
+    i.haven = Some(at.clone());
+    let pop = v.pq.pop(&v.env, &at);
+    let own = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let args = QuantaAccountV2Args::__constructor(&i, &pop);
+        v.env.register_at(&at, QuantaAccountV2, args)
+    }));
+    assert!(own.is_err());
 }
 
 #[test]

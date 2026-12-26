@@ -23,7 +23,7 @@ import {
   toHex,
   transferArgs,
 } from "@quantaswitch/sdk";
-import { Asset, Contract, Keypair, StrKey, xdr } from "@stellar/stellar-sdk";
+import { Asset, Contract, Keypair, StrKey, type Transaction, xdr } from "@stellar/stellar-sdk";
 import { DAY, PASSPHRASE, RPC_URL, XLM, d, xlm } from "./config.ts";
 import { forgeCanary } from "./canary.ts";
 import { fund, radar, reader, scan, server, visitorClient } from "./net.ts";
@@ -159,6 +159,10 @@ export async function connectWallet(): Promise<string> {
   setMeta({ source: { kind: "freighter", address } });
   return address;
 }
+
+/** For signing something with the wallet without bringing its account here. */
+export const walletAddress = async (): Promise<string> => (await wallet()).connect();
+export const signWithWallet = async (address: string, tx: Transaction): Promise<Transaction> => (await wallet()).signer(address).sign(tx);
 
 /** Without a password, a passkey is made on this device or on a phone. */
 export async function genesis(how: { password: string } | { passkey: Where }): Promise<void> {

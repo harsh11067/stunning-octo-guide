@@ -39,16 +39,46 @@ A `G...` guardian can be forged by the very attacker that lockdown is about. Onc
 
 **15. A guardian's browser refuses to sign anything but the request on display.** A request code comes from someone else. The page decodes it, and rejects it unless every entry authorizes exactly one of two calls with exactly the arguments shown, and nothing underneath. A request that would also install a new recovery sheet is refused: the sheet is a second key, and someone passing the code along could have added their own.
 
+## Version 2
+
+**16. The delay belongs to the sum, not to the payment.** A thief who may not send 1,000 at once would send ten times 100. So the delay grows with everything of that token that is already waiting: 6 hours at first, a day once the sum passes ten daily budgets, three days once it passes half of the balance. A payment to the haven or a trusted address waits 6 hours.
+
+**17. One instant budget per token, shared by all keys.** Separate budgets would add up, and a thief who holds two keys would take both.
+
+**18. Tightening works at once, loosening waits.** Pinning, freezing, lowering a budget and calling something off are instant. A new haven, new guardians or a higher budget wait for days, in which a colder key can call them off.
+
+**19. Two epochs.** `it wasn't me` voids signatures. With a single counter, a thief with the Ed25519 key could keep voiding the owner's ML-DSA signatures. So each key can only void its own level and those below. The break-glass sheet is bound to no epoch, because it must work in exactly the moment when someone is playing with them.
+
+**20. Every deadline uses two clocks.** Ledgers can close much faster than five seconds since CAP-88, so a count of ledgers alone could run out early. A deadline has passed only when both the time and the ledger number have.
+
+**21. An account in dispute can only pay its haven.** If the owner's key and the guardians keep overruling each other, one of the two is a thief, and the contract can't know which. For 30 days money can go to the haven only, and in that time anyone may send it there. Only the sheet ends a dispute earlier.
+
+**22. Only guardians let a queued payment go early.** The owner's key can't, because it may be the stolen one.
+
+**23. A rescue by someone else doesn't void the owner's signatures.** Sweeping by a helper or a stranger moves money to the haven and changes nothing else. Otherwise a helper could disturb the owner at will.
+
+**24. Pinned unless you ask for more.** An account runs fixed code by default. Following a registry is a choice, with rules the account checks itself. Anybody may make an account apply its own rules, so nobody has to be awake.
+
+**25. Auditors can't approve late.** Approvals close when a release is scheduled. Otherwise a council could announce a release with no approval and add one in the last minute.
+
+**26. A replay judges a release, not a diff.** `dar` asks the old and the new code the same 19,696 questions and lists each no that became a yes. The bad release of our drill differs in one missing check. The replay finds 98 such answers.
+
+**27. The network takes an account that never sent anything for one that has been silent forever.** We found this while testing dormancy plans: such an account has no last activity, so a plan for "a year of silence" would be valid at once. The SDK refuses to write one. For the same reason, an owner who only approves calls that a sponsor sends looks silent.
+
 ## Practical
 
 - **Sessions** are "classical" because of their key type, not because of a flag someone could set wrong. ML-DSA sessions survive lockdown; Ed25519 sessions don't.
 - **An account can be born Armed** in one transaction, so there is never a moment without a committed PQ key.
 - **WOTS, not Lamport:** verification costs about 3% of the CPU limit, with a 2,144-byte signature instead of about 16 KB.
 - **ML-DSA-65** (NIST category 3) is the default. 44 and 87 are supported.
-- **No upgrades and no admin** in any contract. A new version means a new factory.
+- **No upgrades and no admin** in any contract of version 1. A new version means a new factory. For version 2 see decision 24.
 
 ## Known limits
 
 - An Armed account can lose its remaining Ed25519 allowance until lockdown. `quantum_at_risk()` returns that number.
 - If guardians are off and the owner loses the ML-DSA key *and* the break-glass phrase, nobody can recover the account.
+- v2: whatever fits into the instant budget is gone before anyone can react. Everything else is safe only if somebody looks before the delay ends.
+- v2: the haven receives tokens. A deposit in a lending protocol has to be withdrawn first, and a token that refuses the transfer stays behind.
+- v2: if a thief has the owner's key, a majority of the guardians and the sheet, nothing is left to stop them.
+- v2: accounts of version 1 can't become version 2. They have no upgrade function. The balance has to move.
 - The contracts have not been audited.

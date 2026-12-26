@@ -4,6 +4,10 @@ import { Id, TxLink } from "../console/ui.tsx";
 import { HORIZON_URL, d } from "../lib/config.ts";
 import { Choice, Page, type PageProps } from "./Page.tsx";
 
+type Row = { id: string; name: string; expect: string; error?: string; cpu?: number; tx?: string };
+/** v2's `rejected` rows have no transaction: no validator would even take them. */
+const ROWS: Row[] = [...proof.rows, ...proof.v2.rows];
+const SENT = ROWS.filter((r): r is Row & { tx: string } => r.tx !== undefined);
 const FILTERS = [["all", "Everything"], ["fail", "Attacks"], ["ok", "Accepted"]] as const;
 type Check = "same" | "different" | "gone" | "unknown";
 const SAYS: Record<Check, string> = { same: "Confirmed", different: "Doesn't match", gone: "Not on testnet any more", unknown: "No answer" };
@@ -25,7 +29,7 @@ export default function Proof({ look, ready }: PageProps) {
   const [filter, setFilter] = useState<"all" | "ok" | "fail">("all");
   const [checks, setChecks] = useState<Record<string, Check>>({});
   const [running, setRunning] = useState(false);
-  const { rows } = proof;
+  const rows = SENT;
   const refused = rows.filter((r) => r.expect === "fail").length;
   const done = Object.values(checks);
   const same = done.filter((c) => c === "same").length;
@@ -39,11 +43,11 @@ export default function Proof({ look, ready }: PageProps) {
       }));
     setRunning(false);
   };
-  const date = new Date(proof.generated_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const date = new Date(proof.v2.generated_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   return (
     <Page
       title="Check it yourself" look={look} ready={ready} view={["end", 0.2]}
-      lead={`${rows.length} transactions on Stellar testnet, sent by one script on ${date}. ${refused} of them are attacks that had to fail, and the contracts refused each one on chain.`}
+      lead={`${rows.length} transactions on Stellar testnet, sent by two scripts, the last on ${date}. ${refused} of them are attacks that had to fail, and the contracts refused each one on chain.`}
     >
       <section className="panel wide" aria-label="Transactions">
         <div className="row">
@@ -62,13 +66,13 @@ export default function Proof({ look, ready }: PageProps) {
           <table className="table">
             <thead><tr><th>Step</th><th>What was sent</th><th>Outcome</th><th className="num">CPU instructions</th><th>Transaction</th></tr></thead>
             <tbody>
-              {rows.filter((r) => filter === "all" || r.expect === filter).map((r) => (
+              {ROWS.filter((r) => filter === "all" || (r.expect === "ok") === (filter === "ok")).map((r) => (
                 <tr key={r.id}>
                   <td>{r.id}</td>
                   <td>{r.name}</td>
-                  <td className={r.expect === "fail" ? "goldtext" : ""}>{"error" in r && r.error ? `Refused: ${r.error}` : "Accepted"}</td>
-                  <td className="num">{"cpu" in r && r.cpu ? r.cpu.toLocaleString("en-US") : ""}</td>
-                  <td><TxLink hash={r.tx}><span className="mono">{r.tx.slice(0, 8)}…</span></TxLink>{checks[r.id] && <span className="small" style={{ display: "block" }}>{SAYS[checks[r.id]!]}</span>}</td>
+                  <td className={r.expect === "ok" ? "" : "goldtext"}>{r.error ? `Refused: ${r.error}` : "Accepted"}</td>
+                  <td className="num">{r.cpu?.toLocaleString("en-US")}</td>
+                  <td>{r.tx ? <TxLink hash={r.tx}><span className="mono">{r.tx.slice(0, 8)}…</span></TxLink> : <span className="small">Never entered a ledger</span>}{checks[r.id] && <span className="small" style={{ display: "block" }}>{SAYS[checks[r.id]!]}</span>}</td>
                 </tr>
               ))}
             </tbody>
@@ -78,9 +82,9 @@ export default function Proof({ look, ready }: PageProps) {
       <div className="cols">
         <section className="panel">
           <h2>Run it again</h2>
-          <p>The script makes fresh keys each time and needs no secrets. The second command checks every claim here against testnet, the code of each contract included.</p>
-          <pre className="code">npm run demo{"\n"}npm run verify</pre>
-          <p className="small">Rows that say SIMULATION use a canary whose key is public on purpose. Nobody has broken Ed25519.</p>
+          <p>The scripts make fresh keys each time and need no secrets. The last command checks every claim here against testnet, the code of each contract included.</p>
+          <pre className="code">npm run demo{"\n"}npm run demo:v2{"\n"}npm run verify</pre>
+          <p className="small">Rows that say SIMULATION use a canary whose key is public on purpose. Nobody has broken Ed25519. From row 40 on, a day lasts seconds, so that the waiting times pass.</p>
         </section>
         <section className="panel">
           <h2>Contracts</h2>
@@ -88,6 +92,7 @@ export default function Proof({ look, ready }: PageProps) {
             {([
               ["Account factory", d.factory], ["Ed25519 canary", d.canary_ed25519], ["P-256 canary", d.canary_p256],
               ["ML-DSA verifier", d.mldsa_verifier], ["Canary policy", d.canary_policy],
+              ["Account factory, v2", d.v2.factory], ["Incident registry", d.v2.incidents], ["Example vault", proof.v2.contracts.example_vault],
               ["Example account", proof.contracts.example_account], ["OpenZeppelin account", proof.contracts.example_openzeppelin_account],
             ] as const).map(([name, id]) => (
               <div key={id} style={{ display: "contents" }}><dt>{name}</dt><dd><Id id={id} /></dd></div>

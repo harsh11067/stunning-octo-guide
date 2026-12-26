@@ -19,10 +19,13 @@ jobs:
       - run: echo "$HOME/.cargo/bin:$HOME/.local/bin" | tr ':' '\n' >> "$GITHUB_PATH"
       - run: cargo fmt --all --check
       - run: stellar contract build --out-dir target/wasm
+      - run: scripts/build-drill.sh
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test -p quanta-tests
         env:
           PROPTEST_CASES: 256
+      - name: The release dossiers can be made again, and the bad release is caught
+        run: scripts/release-dossier.sh && git diff --exit-code releases
   typescript:
     runs-on: ubuntu-24.04
     steps:
@@ -57,7 +60,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        target: [check_auth, verifiers, wots]
+        target: [check_auth, verifiers, wots, rescue_auth]
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install nightly --profile minimal

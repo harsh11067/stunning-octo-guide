@@ -5,6 +5,7 @@ import {
   Contract,
   Keypair,
   Operation,
+  SorobanDataBuilder,
   type Transaction,
   TransactionBuilder,
   authorizeEntry,
@@ -196,6 +197,35 @@ export class QuantaSwitch {
       }),
     );
     return { func, auth: signed, recorded, names };
+  }
+
+  /**
+   * Signs a call that the contract refuses before anything could be recorded.
+   * `who` signs exactly this call. Only good for showing that it is refused.
+   */
+  async authorizeUnrecorded(id: string, fn: string, args: xdr.ScVal[], who: string, signer: Signer | ForeignSigner | Keypair, names?: ErrorNames): Promise<AuthorizedCall> {
+    const func = invocation(id, fn, args);
+    if (func.type !== "hostFunctionTypeInvokeContract") throw new Error("unreachable");
+    const nonce = new DataView(crypto.getRandomValues(new Uint8Array(8)).buffer).getBigInt64(0);
+    const address = Address.fromString(who).toScAddress();
+    const entry = new xdr.SorobanAuthorizationEntry({
+      credentials: xdr.SorobanCredentials.sorobanCredentialsAddressV2(
+        new xdr.SorobanAddressCredentials({ address, nonce, signatureExpirationLedger: 0, signature: xdr.ScVal.scvVoid() }),
+      ),
+      rootInvocation: new xdr.SorobanAuthorizedInvocation({
+        function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(func.invokeContract),
+        subInvocations: [],
+      }),
+    });
+    const used = xdr.LedgerKey.contractData(
+      new xdr.LedgerKeyContractData({
+        contract: address,
+        key: xdr.ScVal.scvLedgerKeyNonce(new xdr.ScNonceKey({ nonce })),
+        durability: xdr.ContractDataDurability.temporary,
+      }),
+    );
+    const { sequence } = await this.server.getLatestLedger();
+    return { func, auth: [await this.signEntry(entry, signer, sequence + 60)], recorded: new SorobanDataBuilder().setReadWrite([used]).build(), names };
   }
 
   async invoke(

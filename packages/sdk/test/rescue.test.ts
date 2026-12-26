@@ -114,7 +114,7 @@ it("names an authority the way the contract's enum does", () => {
 
 describe("dormancy plans", () => {
   const [me, heir, issuer] = [1, 2, 3].map((n) => Keypair.fromRawEd25519Seed(Buffer.from(fill(n))).publicKey()) as [string, string, string];
-  const account = (over: Partial<DormancyAccount> = {}): DormancyAccount => ({ id: me, sequence: "41", subentries: 0, balances: [{ amount: "100.0000000" }], ...over });
+  const account = (over: Partial<DormancyAccount> = {}): DormancyAccount => ({ id: me, sequence: "41", lastActive: 1_700_000_000, subentries: 0, balances: [{ amount: "100.0000000" }], ...over });
   const plan = (a: DormancyAccount, days = 180) => dormancyPlan(a, days, heir, Networks.TESTNET);
 
   it("waits for silence and is bound to the next sequence number", () => {
@@ -141,6 +141,10 @@ describe("dormancy plans", () => {
     expect(needs).toEqual([`USDC:${issuer}`]);
     expect(leaves.join()).toMatch(/3\.0000000 XLM of reserve.*open offers/);
     expect(tx.operations).toHaveLength(2);
+  });
+  it("refuses an account that was never active, whose plan would work at once", () => {
+    expect(() => plan(account({ lastActive: undefined }))).toThrow("NeverActive");
+    expect(() => plan(account({ lastActive: 0 }))).toThrow("NeverActive");
   });
   it("refuses what can't work", () => {
     expect(() => plan(account({ balances: [{ amount: "1.0" }] }))).toThrow("NothingToMove");

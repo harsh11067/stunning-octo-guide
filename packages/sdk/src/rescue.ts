@@ -281,6 +281,12 @@ export class RescueAccount {
     return this.qs.authorize(contract, fn, args, { signers: { ...o.signers, [this.id]: sealWith(key, envelope) } }, this.names);
   }
 
+  /** The same for a call that is refused before it asks for a signature. */
+  async signRefused(fn: string, args: object, key: RescueKey): Promise<AuthorizedCall> {
+    const sealed = sealWith(key, await this.seal(key, 100));
+    return this.qs.authorizeUnrecorded(this.id, fn, specs.rescue.funcArgsToScVals(fn, args), this.id, sealed, this.names);
+  }
+
   async call(fn: string, args: object, key: RescueKey, o?: RescueCall): Promise<TxResult> {
     return this.qs.submitter.submit(await this.sign(this.id, fn, specs.rescue.funcArgsToScVals(fn, args), key, o));
   }
@@ -384,7 +390,7 @@ export class RescueFactory {
     const id = await this.predict(salt, init);
     const args = specs.rescueFactory.funcArgsToScVals("deploy", { salt, init, pop: pq.proveFor(id, this.qs.passphrase) });
     const r = await this.qs.invoke(this.id, "deploy", args, undefined, RESCUE_FACTORY_ERRORS);
-    return { ...r, account: new RescueAccount(this.qs, id) };
+    return { ...r, account: new RescueAccount(this.qs, id, init.budgets.map((b) => b.token)) };
   }
   /** Deploys a hot account and its haven together. Sets `hot.haven`. */
   async deployPair(
@@ -403,6 +409,7 @@ export class RescueFactory {
       haven_pop: haven.pq.proveFor(cold, this.qs.passphrase),
     });
     const r = await this.qs.invoke(this.id, "deploy_pair", args, undefined, RESCUE_FACTORY_ERRORS);
-    return { ...r, hot: new RescueAccount(this.qs, id), haven: new RescueAccount(this.qs, cold) };
+    const tokens = init.budgets.map((b) => b.token);
+    return { ...r, hot: new RescueAccount(this.qs, id, tokens), haven: new RescueAccount(this.qs, cold, tokens) };
   }
 }

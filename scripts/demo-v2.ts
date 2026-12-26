@@ -10,7 +10,7 @@
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { Address, Keypair, scValToNative, type xdr } from "@stellar/stellar-sdk";
+import { Address, Keypair, type Transaction, scValToNative, type xdr } from "@stellar/stellar-sdk";
 import {
   ANY_RELEASE,
   type Approver,
@@ -41,6 +41,7 @@ import {
   guardianCommitment,
   invocation,
   landRefusal,
+  readDormancyAccount,
   registryEntryKeys,
   rescueKey,
   rescueKeys,
@@ -55,6 +56,7 @@ const d = loadDeployments();
 const v2 = loadV2();
 const token = d.native_token;
 const canaries = [d.canary_ed25519, d.canary_p256];
+const HORIZON = process.env.HORIZON_URL ?? "https://horizon-testnet.stellar.org";
 
 interface Row {
   id: string;
@@ -193,7 +195,7 @@ async function heist() {
   await v.refused("39a", "the thief executes it all the same", "NotFound", v.bare("execute_queued", { id: theft.id }));
 
   const mine = ok("40a", "the owner queues 200 XLM", await hot.queueTransfer(token, v.payer.publicKey(), 200n * XLM, v.p));
-  await v.refused("40", "the thief calls off the owner's payment", "TierTooLow", await v.signCall("cancel", { by: By.classical, id: mine.id }, v.c));
+  await v.refused("40", "the thief calls off the owner's payment", "TierTooLow", await hot.signRefused("cancel", { by: By.classical, id: mine.id }, v.c));
   await until((await hot.queue())[0]!.ready);
   ok("40b", "after the delay anyone can execute the owner's payment", await hot.executeQueued(mine.id));
 
@@ -231,7 +233,7 @@ async function dispute() {
   ok("55a", "a thief has the ML-DSA key and queues 900 XLM: two guardians call it off", await hot.byGuardians("cancel", { id }, v.guards));
   ok("55b", "the guardians start replacing the stolen key", await hot.recoveryInitiate(PqKey.random(), v.guards));
   ok("55c", "the thief, who has both keys, vetoes that. The account is now contested", await hot.call("recovery_veto", {}, v.cp));
-  const again = await v.signCall("queue_transfer", { by: By.owner, token, to: thief.publicKey(), amount: XLM }, v.p);
+  const again = await hot.signRefused("queue_transfer", { by: By.owner, token, to: thief.publicKey(), amount: XLM }, v.p);
   await v.refused("55", "while contested, the thief queues another payment", "Contested", again);
   ok("55d", "but a stranger may send the money to the haven", await hot.outside("sweep_to_haven", { by: By.anyone, tokens: [token] }));
   const held = scValToNative(await v.qs.read(token, "balance", [Address.fromString(haven.id).toScVal()])) as bigint;
@@ -240,7 +242,8 @@ async function dispute() {
   const next = WotsKey.fromSeed(seed());
   const fresh = PqKey.random();
   ok("56", "the printed break-glass sheet ends the dispute with a new key", await hot.breakglassRotate(fresh, next.root, v.sheet));
-  await v.refused("56a", "the thief's ML-DSA key after that", "PqKeyMismatch", await v.signPay(1n, v.p));
+  await v.qs.transfer(token, v.payer.publicKey(), hot.id, 10n * XLM, v.payer);
+  await v.refused("56a", "new money arrives, and the thief signs with the stolen ML-DSA key", "PqKeyMismatch", await v.signPay(1n, v.p));
   v.pq = fresh;
 
   const latest = await server.getLatestLedger();
@@ -288,6 +291,8 @@ async function releases() {
   );
   const registry = new ReleaseRegistry(qs, scValToNative(made.value!));
   contracts.release_registry_DRILL = registry.id;
+  // Each council member sends their own transactions, so they can do it at once.
+  const desks = await Promise.all(members.map(async () => new ReleaseRegistry((await freshClient()).qs, registry.id)));
   ok("49a", "a release registry whose council is three post-quantum accounts", made);
 
   const strict: ReleasePolicy = { min_notice_secs: 14n * DAY, auditors: [auditor.publicKey()], min_auditors: 1, require_rollback_safe: true, max_deny_to_allow: 0 };
@@ -325,7 +330,8 @@ async function releases() {
   const propose = async (ring: 0 | 1, m: ReleaseMeta, audited: boolean) => {
     await registry.call("propose", { ring, meta: m, proposer: members[0] }, await sign([0]));
     const id = await registry.count();
-    for (const i of [0, 1, 2]) await registry.call("approve", { id, approver: members[i] }, await sign([i]));
+    const all = await sign([0, 1, 2]);
+    await Promise.all([0, 1, 2].map((i) => desks[i]!.call("approve", { id, approver: members[i] }, all)));
     if (audited) await registry.call("approve", { id, approver: auditor.publicKey() }, { [auditor.publicKey()]: auditor });
     return id;
   };
@@ -379,7 +385,7 @@ async function releases() {
   const revoked = await registry.call("revoke", { hash: evil.wasm_hash, approvers: members }, await sign([0, 1, 2]));
   ok("53a", "the full council revokes the evil code for good", revoked);
   const to: Change = { tag: "UnpinTo", values: [evil.wasm_hash] };
-  const move = await b.sign(b.id, "propose", specs.rescue.funcArgsToScVals("propose", { by: By.owner, change: to }), rescueKey.owner(kb));
+  const move = await b.signRefused("propose", { by: By.owner, change: to }, rescueKey.owner(kb));
   await refuse("53", "B's owner is tricked into moving to it", "ReleaseNotApproved", b, move);
 }
 
@@ -388,39 +394,34 @@ const registryKeys = (id: string): xdr.LedgerKey[] => registryEntryKeys(id, 8, f
 
 /** Row 54: an ordinary account that leaves a will. */
 async function dormancy() {
-  const { payer: owner } = await freshClient();
   const heir = Keypair.random();
   await server.fundAddress(heir.publicKey());
-  const plan = async (seconds: number) => {
-    const a = await server.getAccount(owner.publicKey());
-    const account = { id: owner.publicKey(), sequence: a.sequenceNumber(), subentries: 0, balances: [{ amount: "10000.0000000" }] };
-    const p = dormancyPlan(account, seconds / 86_400, heir.publicKey(), PASSPHRASE);
-    p.tx.sign(owner);
-    return p.tx;
+  /** An account that was active just now, and its signed plan. */
+  const owner = async (seconds: number) => {
+    const { qs, payer } = await freshClient();
+    await qs.transfer(token, payer.publicKey(), heir.publicKey(), XLM, payer);
+    const account = await readDormancyAccount(HORIZON, payer.publicKey());
+    const plan = dormancyPlan(account!, seconds / 86_400, heir.publicKey(), PASSPHRASE);
+    plan.tx.sign(payer);
+    return { qs, payer, ...plan };
   };
-  const attempt = async (tx: Awaited<ReturnType<typeof plan>>) => {
+  const refused = async (id: string, name: string, tx: Transaction) => {
     const r = await server.sendTransaction(tx);
     if (r.status !== "ERROR") throw new Error(`the network took a plan it should refuse: ${r.status}`);
-    return r.errorResult!.result.type;
+    add({ id, name, expect: "rejected", error: r.errorResult!.result.type });
   };
-  const SILENT = 45;
-  const first = await plan(SILENT);
-  add({ id: "54", name: `an heir uses a dormancy plan before the owner was silent for ${SILENT} seconds`, expect: "rejected", error: await attempt(first) });
+  const SILENT = 60;
+  const [gone, alive] = await Promise.all([owner(SILENT), owner(5)]);
+  await refused("54", `an heir uses a dormancy plan before the owner was silent for ${SILENT} seconds`, gone.tx);
+  await alive.qs.transfer(token, alive.payer.publicKey(), heir.publicKey(), XLM, alive.payer);
   await sleep((SILENT + 10) * 1_000);
-  const sent = await server.sendTransaction(first);
+  await refused("54b", "a plan is void once its owner has done anything at all", alive.tx);
+  const sent = await server.sendTransaction(gone.tx);
   if (sent.status === "ERROR") throw new Error(`the plan was refused: ${sent.errorResult?.result.type}`);
   const res = await server.pollTransaction(sent.hash, { attempts: 30 });
   if (res.status !== "SUCCESS") throw new Error(`the plan ended as ${res.status}`);
-  add({ id: "54a", name: "after that silence the plan pays everything to the heir", expect: "ok", tx: sent.hash, explorer: explorer(sent.hash), cpu: 0, fee_stroops: `${res.resultXdr.feeCharged}`, tx_bytes: first.toEnvelope().toXdr().length });
-
-  // A second owner, who is alive and well.
-  const second = await freshClient();
-  const a = await server.getAccount(second.payer.publicKey());
-  const p = dormancyPlan({ id: a.accountId(), sequence: a.sequenceNumber(), subentries: 0, balances: [{ amount: "10000.0000000" }] }, 5 / 86_400, heir.publicKey(), PASSPHRASE).tx;
-  p.sign(second.payer);
-  await second.qs.transfer(token, second.payer.publicKey(), heir.publicKey(), XLM, second.payer);
-  await sleep(12_000);
-  add({ id: "54b", name: "a plan is void once the owner has done anything at all", expect: "rejected", error: await attempt(p) });
+  const name = `after ${SILENT} seconds of silence the plan pays ${gone.moves[0]!.amount} XLM to the heir`;
+  add({ id: "54a", name, expect: "ok", tx: sent.hash, explorer: explorer(sent.hash), fee_stroops: `${res.resultXdr.feeCharged}`, tx_bytes: gone.tx.toEnvelope().toXdr().length });
 }
 
 const stories = { heist, dispute, releases, dormancy };

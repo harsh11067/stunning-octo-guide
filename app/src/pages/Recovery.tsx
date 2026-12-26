@@ -4,6 +4,7 @@ import { short, span } from "../lib/config.ts";
 import { KINDS, type Kind, type Lookup, type Request, adopt, approve, askForPanic, askForRecovery, decode, encode, finish, lookUp, merge, send } from "../lib/recovery.ts";
 import { get, run, setMeta, useStore } from "../lib/store.ts";
 import { Vault } from "../lib/vault.ts";
+import { Legacy } from "./Legacy.tsx";
 import { Choice, Copy, Page, type PageProps } from "./Page.tsx";
 
 export default function Recovery({ look, ready, param }: PageProps) {
@@ -32,6 +33,7 @@ export default function Recovery({ look, ready, param }: PageProps) {
           <dt>Q-Day</dt><dd>Once an account is locked down, guardians with G addresses stop counting, because their signatures could be forged. Guardians who use QuantaSwitch accounts keep working.</dd>
         </dl>
       </section>
+      <Legacy />
     </Page>
   );
 }

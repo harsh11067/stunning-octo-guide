@@ -16,5 +16,18 @@
     "canary_policy": "7f6c47031b23fe1b44a2cec182c4b4de7927e09f91d53f4ecffa2c7e70a0a113",
     "oz_account": "1db86ee817a4300c6fc7954986c1816a4ab18ee886916d95211a4f755760a184",
     "oz_ed25519_verifier": "8fc548ceb8ccb465d3bbb212978bbc587b0b4c1621a9707a90ac093069f795bf"
+  },
+  "v2": {
+    "deployed_at": "2026-12-25T23:45:15.461Z",
+    "factory": "CAVZ66A7YQPYPS6HAG2FO6QMZEPHB3LJK2WU4HQWXPB55CKNN7A6OUKU",
+    "incidents": "CBXB2STM3JHGNVCK4DDGHFAUE77M5SOFAKP3VYBE7LF4UVINAHSEUSZH",
+    "wasm": {
+      "account": "6e82dc50cf5aa0efced7bd52c5478900b3a7598cb4a05781bfbbcfd590ba0159",
+      "factory": "12e7986a360ff8da7ff7986fe71c75653e8a72204349b6d0a59c01b4b9acd6bd",
+      "registry": "762cee737c7c5e181730c33513794996364200454004b6b54047f7eb6c2e55e5",
+      "incidents": "952fd1b77c4f10c2d9d1bab73633a169c1571f5a3fe9573dce39136e642fe6a5",
+      "drill_2_1": "09f301254dbaf7b3e6231ff41a4d45024d12e8ead5cd0b1d846b603838ec45da",
+      "drill_evil": "d2a508b77794fb3cf9cd99e65d0ef4ff060027439b3981ee78efa7a84943bd3d"
+    }
   }
 }

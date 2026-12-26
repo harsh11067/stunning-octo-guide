@@ -7,6 +7,7 @@ npm ci
 npm run verify        # read-only: checks deployments.json and proof.json against testnet
 npm run demo          # about 2 minutes, writes proof.json, needs no secrets
 npm run quanta -- --help
+npm run demo:v2       # about 8 minutes, writes the v2 part of proof.json
 npm run app           # web app on http://localhost:5173
 ```
 
@@ -19,7 +20,7 @@ cargo fmt --all --check && cargo clippy --all-targets -- -D warnings
 npm run contracts:build && npm run contracts:test   # some tests load the compiled wasm
 npm run typecheck && npm test
 npm run docs:render                                 # after proof.json changes
-npm run app:test -- story pages passkey wallet scene               # add `chain live` for the testnet flows
+npm run app:test -- story pages passkey wallet scene               # add `chain live rescue` for the testnet flows
 ```
 
 ## Know before editing
@@ -33,4 +34,7 @@ npm run app:test -- story pages passkey wallet scene               # add `chain 
 - `app/public/scene/quanta-scene.js` is a built bundle. Don't edit it. The page drives it through `app/src/scene/scene.ts`.
 - `wallet.spec.ts` needs the real extension: `scripts/get-wallet-extension.sh`. Without it, that test is skipped.
 - The scene is slow without a GPU, so only `scene.spec.ts` draws it.
-- Testnet is reset now and then. Then: `npm run deploy:testnet && npm run demo && npm run docs:render`.
+- Testnet is reset now and then. Then: `npm run deploy:testnet && npm run deploy:v2 && npm run demo && npm run demo:v2 && npm run docs:render`.
+- v2 (`quanta-account-v2`, `quanta-factory-v2`, `release-registry`, `incident-registry`) stands beside v1 and shares nothing deployed with it. After changing its account, run `scripts/release-dossier.sh`, because `releases/` holds replays of it.
+- `contracts:build` also builds two drill releases with `scripts/build-drill.sh`. One is broken on purpose. Never deploy it outside the drill.
+- Some refusals happen before a call asks for a signature, so simulation can't record them. Use `authorizeUnrecorded` for those.

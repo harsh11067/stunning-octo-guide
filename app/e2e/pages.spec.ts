@@ -6,6 +6,8 @@ const button = (page: Page, name: string | RegExp) => page.getByRole("button", {
 const PAGES = [
   ["Radar", "See what an address gives away"],
   ["Canary", "Two alarms nobody holds the key to"],
+  ["Rescue", "They have your key. Not your money."],
+  ["Releases", "New code has to ask you"],
   ["Recovery", "Lose the key, keep the account"],
   ["Network", "What is happening right now"],
   ["Learn", "Why any of this"],
@@ -49,5 +51,18 @@ test("on a phone the menu opens, closes and leads to a page that fits", async ({
     await expect(nav).toBeHidden();
     const over = await page.locator(".console").evaluate((e) => e.scrollWidth - e.clientWidth);
     expect(over, `${name} is wider than the screen`).toBeLessThanOrEqual(0);
+  }
+});
+
+test("the menu fits next to the name at every width that shows it", async ({ page }) => {
+  for (const width of [1010, 1100, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/#/proof");
+    const nav = await page.getByRole("navigation", { name: "Main" }).boundingBox();
+    const brand = await page.locator(".brand").boundingBox();
+    if (!nav || !brand) throw new Error(`no menu at ${width}`);
+    expect(nav.x, `at ${width}`).toBeGreaterThan(brand.x + brand.width);
+    expect(nav.height, `at ${width}`).toBeLessThan(60);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   }
 });

@@ -4,16 +4,16 @@ import { readFileSync, writeFileSync } from "node:fs";
 interface Row {
   id: string;
   name: string;
-  expect: "ok" | "fail";
+  expect: "ok" | "fail" | "rejected";
   error?: string;
-  tx: string;
-  explorer: string;
+  tx?: string;
+  explorer?: string;
   cpu?: number;
   fee_stroops?: string;
   tx_bytes?: number;
 }
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
-const proof = JSON.parse(read("proof.json")) as { generated_at: string; contracts: Record<string, string>; rows: Row[] };
+const proof = JSON.parse(read("proof.json")) as { generated_at: string; contracts: Record<string, string>; rows: Row[]; v2: { generated_at: string; contracts: Record<string, string>; rows: Row[] } };
 const d = JSON.parse(read("deployments.json"));
 
 function fill(path: string, name: string, body: string): void {
@@ -24,18 +24,17 @@ function fill(path: string, name: string, body: string): void {
   writeFileSync(new URL(`../${path}`, import.meta.url), `${text.slice(0, a + start.length)}\n${body}\n${text.slice(b)}`);
 }
 
-const link = (r: Row) => `[\`${r.tx.slice(0, 8)}…\`](${r.explorer})`;
-fill(
-  "readme.md",
-  "proof",
+const link = (r: Row) => (r.tx ? `[\`${r.tx.slice(0, 8)}…\`](${r.explorer})` : "never entered a ledger");
+const table = (run: { generated_at: string; rows: Row[] }) =>
   [
-    `Run of ${proof.generated_at.slice(0, 16).replace("T", " ")} UTC.`,
+    `Run of ${run.generated_at.slice(0, 16).replace("T", " ")} UTC.`,
     "",
     "| # | Step | Outcome on chain | Tx |",
     "|---|---|---|---|",
-    ...proof.rows.map((r) => `| ${r.id} | ${r.name} | ${r.expect === "ok" ? "✅" : `❌ \`${r.error}\``} | ${link(r)} |`),
-  ].join("\n"),
-);
+    ...run.rows.map((r) => `| ${r.id} | ${r.name} | ${r.expect === "ok" ? "✅" : `❌ \`${r.error}\``} | ${link(r)} |`),
+  ].join("\n");
+fill("readme.md", "proof", table(proof));
+fill("readme.md", "proof-v2", table(proof.v2));
 
 const c = (id: string) => `[\`${id}\`](https://stellar.expert/explorer/testnet/contract/${id})`;
 fill(
@@ -56,6 +55,24 @@ fill(
   ].join("\n"),
 );
 
+const live = proof.v2.contracts;
+fill(
+  "readme.md",
+  "contracts-v2",
+  [
+    "| Contract | ID |",
+    "|---|---|",
+    `| \`quanta-factory-v2\` | ${c(d.v2.factory)} |`,
+    `| \`incident-registry\` | ${c(d.v2.incidents)} |`,
+    `| Example vault, robbed and rescued | ${c(live.example_vault!)} |`,
+    `| Its haven | ${c(live.example_haven!)} |`,
+    `| \`release-registry\` of the **DRILL**, with a council we made up | ${c(live.release_registry_DRILL!)} |`,
+    `| Account A, follows every release | ${c(live.follower_A!)} |`,
+    `| Account B, follows with rules | ${c(live.follower_B_strict!)} |`,
+    `| Account C, pinned | ${c(live.pinned_C!)} |`,
+  ].join("\n"),
+);
+
 const n = (x: number) => x.toLocaleString("en-US");
 fill(
   "docs/BENCHMARKS.md",
@@ -63,8 +80,8 @@ fill(
   [
     "| Row | Operation | CPU instructions | % of limit | Fee charged (XLM) | Tx bytes |",
     "|---|---|---|---|---|---|",
-    ...proof.rows
-      .filter((r) => r.expect === "ok")
+    ...[...proof.rows, ...proof.v2.rows]
+      .filter((r) => r.expect === "ok" && r.cpu)
       .map((r) => `| ${r.id} | ${r.name} | ${n(r.cpu!)} | ${((r.cpu! / 400e6) * 100).toFixed(1)}% | ${(Number(r.fee_stroops) / 1e7).toFixed(5)} | ${n(r.tx_bytes!)} |`),
   ].join("\n"),
 );

@@ -5,8 +5,8 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { Keypair } from "@stellar/stellar-sdk";
-import { NUMS_MESSAGE, P256_MESSAGE, QuantaSwitch, executableOf, numsPoint, p256Point, toHex } from "../packages/sdk/src/index.ts";
-import { PASSPHRASE, RPC_URL, WASM, type Wasm, loadDeployments, server } from "./lib.ts";
+import { NUMS_MESSAGE, P256_MESSAGE, QuantaSwitch, ReleaseRegistry, executableOf, numsPoint, p256Point, toHex } from "../packages/sdk/src/index.ts";
+import { PASSPHRASE, RPC_URL, WASM, WASM_V2, type Wasm, loadDeployments, loadV2, server } from "./lib.ts";
 
 const HORIZON = process.env.HORIZON_URL ?? "https://horizon-testnet.stellar.org";
 let failures = 0;
@@ -41,23 +41,58 @@ const running: [string, string, Wasm][] = [
 const code = await Promise.all(running.map(([, id]) => executableOf(server, id)));
 running.forEach(([name, , wasm], i) => check(`the ${name} runs the code in deployments.json`, code[i] === d.wasm[wasm]));
 
-for (const [name, file] of Object.entries(WASM) as [Wasm, string][]) {
+const v2 = loadV2();
+interface Row {
+  id: string;
+  name: string;
+  expect: "ok" | "fail" | "rejected";
+  tx?: string;
+}
+interface Proof {
+  rows: Row[];
+  v2: { contracts: Record<string, string>; rows: Row[] };
+}
+const proof = JSON.parse(readFileSync(new URL("../proof.json", import.meta.url), "utf8")) as Proof;
+const live = proof.v2.contracts;
+const running2 = [
+  ["v2 factory", v2.factory, v2.wasm.factory],
+  ["incident registry", v2.incidents, v2.wasm.incidents],
+  ["example vault", live.example_vault!, v2.wasm.account],
+  ["drill's release registry", live.release_registry_DRILL!, v2.wasm.registry],
+  ["follower A, after the rollback,", live.follower_A!, v2.wasm.drill_2_1],
+  ["follower B, which refused the bad release,", live.follower_B_strict!, v2.wasm.drill_2_1],
+  ["pinned account C", live.pinned_C!, v2.wasm.account],
+] as const;
+const code2 = await Promise.all(running2.map(([, id]) => executableOf(server, id)));
+running2.forEach(([name, , wasm], i) => check(`the ${name} runs the code in deployments.json`, code2[i] === wasm));
+
+// The council committed to these files before the releases ran anywhere.
+const sha256 = (path: string) => createHash("sha256").update(readFileSync(new URL(`../${path}`, import.meta.url))).digest("hex");
+const registry = new ReleaseRegistry(qs, live.release_registry_DRILL!);
+const releases = await Promise.all(Array.from({ length: await registry.count() }, (_, i) => registry.release(i + 1)));
+for (const version of ["2.1.0", "2.2.0-drill"]) {
+  const meta = releases.find((r) => r?.meta.version === version)?.meta;
+  const same = meta !== undefined && toHex(meta.dar_report_hash) === sha256(`releases/${version}/dar.json`) && toHex(meta.spec_diff_hash) === sha256(`releases/${version}/interface.diff`);
+  check(`release ${version}: the dossier in releases/ has the hashes on chain`, same);
+}
+
+const builds = [
+  ...(Object.entries(WASM) as [Wasm, string][]).map(([name, file]) => [name, file, d.wasm[name]] as const),
+  ...(Object.entries(WASM_V2) as [keyof typeof WASM_V2, string][]).map(([name, file]) => [`v2 ${name}`, file, v2.wasm[name]] as const),
+];
+for (const [name, file, deployed] of builds) {
   const path = new URL(`../${file}`, import.meta.url);
   if (!existsSync(path)) {
     console.log(`- ${name}: no local build to compare (npm run contracts:build)`);
     continue;
   }
-  check(`the local build of ${name} is the deployed code`, createHash("sha256").update(readFileSync(path)).digest("hex") === d.wasm[name]);
+  check(`the local build of ${name} is the deployed code`, createHash("sha256").update(readFileSync(path)).digest("hex") === deployed);
 }
 
-interface Row {
-  id: string;
-  name: string;
-  expect: "ok" | "fail";
-  tx: string;
-}
-const { rows } = JSON.parse(readFileSync(new URL("../proof.json", import.meta.url), "utf8")) as { rows: Row[] };
-const outcome = async (r: Row): Promise<string> => {
+// A `rejected` row never entered a ledger, so there is nothing to look up.
+type Sent = Row & { tx: string };
+const rows = [...proof.rows, ...proof.v2.rows].filter((r): r is Sent => r.tx !== undefined);
+const outcome = async (r: Sent): Promise<string> => {
   const res = await fetch(`${HORIZON}/transactions/${r.tx}`, { signal: AbortSignal.timeout(20_000) });
   if (res.status === 404) return "not found (testnet resets now and then: run npm run demo)";
   if (!res.ok) return `Horizon answered ${res.status}`;

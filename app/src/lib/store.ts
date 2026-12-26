@@ -32,6 +32,8 @@ export interface State {
   meta: Meta;
   vault?: Vault;
   live?: Live;
+  /** The panel that started it, on pages where several can. */
+  at?: string;
   /** What is running, in words. Only one action runs at a time. */
   busy?: string;
   error?: string;
@@ -71,10 +73,10 @@ export const useStore = (): State =>
     return () => void listeners.delete(l);
   }, get);
 
-/** Runs one action, showing `label` meanwhile. Resolves to whether it worked. */
-export async function run(label: string, action: () => Promise<unknown>): Promise<boolean> {
+/** Runs one action, showing `label` meanwhile in the panel `at`. Resolves to whether it worked. */
+export async function run(label: string, action: () => Promise<unknown>, at?: string): Promise<boolean> {
   if (state.busy) return false;
-  set({ busy: label, error: undefined, report: undefined });
+  set({ at, busy: label, error: undefined, report: undefined });
   try {
     await action();
     return true;
