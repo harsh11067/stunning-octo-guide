@@ -74,7 +74,7 @@ Node ≥ 22.13 is enough. No secrets and no wallet are needed.
 | Contracts are live, with IDs | [readme](../readme.md#deployed-contracts-testnet), [`deployments.json`](../deployments.json) |
 | 79 demo steps on testnet, 29 of them attacks and mistakes that are refused with the expected error (two of these before they even become a transaction) | [readme](../readme.md#what-the-demo-proves), [`proof.json`](../proof.json) |
 | Nobody knows the canary keys | `npm run verify`, or the Canary page |
-| 192 contract tests, 123 TypeScript tests, 26 browser tests | [TESTING.md](./TESTING.md) |
+| 195 contract tests, 123 TypeScript tests, 26 browser tests | [TESTING.md](./TESTING.md) |
 | Every cell of the authorization table is tested | [`architecture.md`](../architecture.md) §2.5, `contracts/tests/tests/suite/matrix.rs` |
 | Mutation testing: two runs planted 303 and 68 bugs that compile. All are caught, after we added tests for the 25 missed at first | [TESTING.md](./TESTING.md#mutation-testing) |
 | A release that would newly allow something is noticed | [`releases/`](../releases), [TESTING.md](./TESTING.md#differential-authorization-replay) |

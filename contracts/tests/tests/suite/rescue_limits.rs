@@ -6,11 +6,13 @@ use quanta_account_v2::{
     delay_days,
     shared::Phase,
     shared_v2::{can, GuardianSet, Helper, ReleasePolicy, Ring, Tier, When},
-    By, Change, Config, MAX_BUDGETS, MAX_CANARIES, MAX_GUARDIANS, MAX_HELPERS, MAX_PENDING,
-    MAX_TRUSTED,
+    Approver, By, Change, Config, QuantaError, MAX_BUDGETS, MAX_CANARIES, MAX_GUARDIANS,
+    MAX_HELPERS, MAX_PENDING, MAX_TRUSTED,
 };
-use quanta_tests::{v2::*, Pq, Wots};
-use soroban_sdk::{testutils::Address as _, vec, Address, BytesN};
+use quanta_tests::{v2::*, Ed, Pq, Wots};
+use soroban_sdk::{
+    address_payload::AddressPayload, testutils::Address as _, vec, Address, BytesN, Env, IntoVal,
+};
 
 #[test]
 fn every_change_waits_as_long_as_the_table_says() {
@@ -289,6 +291,86 @@ fn ten_guardians_and_a_delay_unless_there_are_none() {
     ] {
         fails2!(propose(bad), InvalidConfig);
     }
+}
+
+/// A `G...` guardian signs with Ed25519. Once that is broken, a thief could forge
+/// the approvals, so they stop counting, also for a recovery that began before.
+#[test]
+fn ed25519_guardians_stop_counting_once_the_canary_trips() {
+    let g = |env: &Env, s: u8| {
+        let key = AddressPayload::AccountIdPublicKeyEd25519(Ed::new(s).pk(env));
+        Approver {
+            guardian: Address::from_payload(env, key),
+            salt: salt(env, s as usize),
+        }
+    };
+    let v = V2::build(None, |w, i| {
+        let env = &w.env;
+        let mut set = guardian_set(w, &[0, 1], 2);
+        for a in [g(env, 71), g(env, 72)] {
+            set.commitments
+                .push_back(commitment(env, &a.guardian, &a.salt));
+        }
+        i.guardians = set;
+    });
+    let new = Pq::new(3);
+    let (key, pop) = (new.key_ref(&v.env), new.pop(&v.env, &v.acct));
+    let classic = vec![&v.env, g(&v.env, 71), g(&v.env, 72)];
+    let mixed = vec![&v.env, v.approver(0), g(&v.env, 71)];
+    let begin = |list| v.client().try_recovery_initiate(list, &key, &pop, &None);
+    let denied = Err(Ok(QuantaError::ClassicalGuardian));
+    v.env.mock_all_auths();
+    begin(&classic).unwrap().unwrap();
+    v.w.trip_canary();
+    v.advance(2 * DAY);
+    assert_eq!(v.client().try_recovery_execute(), denied);
+    assert_eq!(begin(&classic), denied);
+    // One forged voice is one too many.
+    assert_eq!(begin(&mixed), denied);
+    v.env.set_auths(&[]);
+    // Guardians that are contracts may use any scheme, and still count.
+    v.recover(&[0, 1], &new, None).unwrap();
+}
+
+#[test]
+fn a_release_policy_has_eight_auditors_at_most_and_never_asks_for_more_than_it_has() {
+    let v = V2::armed();
+    let policy = |auditors: u32, min_auditors| {
+        let mut p = ReleasePolicy::any(&v.env);
+        (0..auditors).for_each(|_| p.auditors.push_back(Address::generate(&v.env)));
+        p.min_auditors = min_auditors;
+        Change::ReleasePolicy(p)
+    };
+    let propose = |c| v.propose(v.cp(), By::Owner, c);
+    propose(policy(8, 8)).unwrap();
+    propose(policy(1, 1)).unwrap();
+    fails2!(propose(policy(9, 1)), InvalidConfig);
+    fails2!(propose(policy(2, 3)), InvalidConfig);
+}
+
+/// It is a one-time key, so a slow owner must not have to sign twice.
+#[test]
+fn a_sheet_signature_lasts_a_week() {
+    let v = V2::armed();
+    let (new, next) = (Pq::new(8), Wots::new(6));
+    let args = (
+        new.key_ref(&v.env),
+        new.pop(&v.env, &v.acct),
+        next.root_n(&v.env),
+        None::<Change>,
+    )
+        .into_val(&v.env);
+    let ctx = vec![&v.env, v.w.ctx(&v.acct, "breakglass_rotate", args)];
+    let at = |secs| {
+        let sig = v.sign_as(K::B(&v.sheet), &[1; 32], 0, v.now() + secs);
+        v.check_sig(&[1; 32], sig, &ctx)
+    };
+    // Real days, however fast this account's own clock runs.
+    at(7 * 86_400).unwrap();
+    assert_eq!(
+        at(7 * 86_400 + 1),
+        Err(crate::code2(QuantaError::ValidityTooLong).unwrap())
+    );
 }
 
 /// A policy is stricter only if no part of it gives way.

@@ -2,7 +2,7 @@
 
 | Layer | Where | Status |
 |---|---|---|
-| Contract tests, with really signed authorization entries | `contracts/tests` | 192 tests pass, 105 for version 1 and 87 for version 2 |
+| Contract tests, with really signed authorization entries | `contracts/tests` | 195 tests pass, 105 for version 1 and 90 for version 2 |
 | Authorization matrix | table in `architecture.md` §2.5, parsed by `suite/matrix.rs` | every cell, allowed and denied |
 | Property tests of the invariants | `suite/invariants.rs`, `suite/rescue_invariants.rs` | random operation sequences. For v2: random fights between an owner, a thief with some of the keys, guardians, a helper and strangers |
 | Interop vectors: TypeScript ↔ RustCrypto ↔ Soroban host | `vectors/interop.json`, `suite/interop.rs` | ML-DSA 44/65/87, proof of possession, WOTS, signature encoding, OpenZeppelin digests, both canary keys |
@@ -74,7 +74,7 @@ cargo mutants -j3 --package quanta-account --package quanta-shared --package qua
   --test-package quanta-tests -- -- --skip wasm::
 ```
 
-For version 2, a run over all its contracts is in progress. Its result will stand here.
+For version 2, a run over all its contracts is in progress. So far it showed three gaps in the tests, all closed since: Ed25519 guardians after a canary trip, the limits of a release policy, and how long a break-glass signature lasts. It found no bug in the contracts.
 
 ## A false alarm worth keeping
 
