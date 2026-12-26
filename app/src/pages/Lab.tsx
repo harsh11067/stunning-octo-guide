@@ -20,7 +20,7 @@ export default function Lab({ look, scene, ready, param }: PageProps) {
   return (
     <Page
       title="Real thefts, run again" look={look} ready={ready} view={["race", 0.6]}
-      lead={`Most stolen money left with a valid signature. We rebuilt ${total.replays} attacks on testnet and ran each one twice: against an account with nothing special, and against one with the shield of version 3.`}
+      lead={`Most stolen money left with a valid signature. We rebuilt ${total.replays - 1} attacks from the news on testnet, and Q-Day, and ran each one twice: against an account with nothing special, and against one with the shield of version 3.`}
     >
       <section className="panel wide" aria-label="Totals">
         <div className="versus">

@@ -13,6 +13,11 @@ updates:
     ignore:
       # The SDK version decides the bytecode. It changes by hand, with new dossiers.
       - dependency-name: soroban-sdk
+      # The tests sign with the generation of these that the Soroban host uses.
+      - { dependency-name: p256, update-types: ["version-update:semver-major", "version-update:semver-minor"] }
+      - { dependency-name: ed25519-dalek, update-types: ["version-update:semver-major", "version-update:semver-minor"] }
+      - { dependency-name: sha2, update-types: ["version-update:semver-major", "version-update:semver-minor"] }
+      - { dependency-name: hkdf, update-types: ["version-update:semver-major", "version-update:semver-minor"] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }

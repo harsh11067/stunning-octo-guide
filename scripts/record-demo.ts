@@ -1,15 +1,20 @@
 /**
  * Records the demo video from the real app on testnet. Nothing in it is
  * staged: waiting is cut out, and every cut says so. Needs the built app on
- * APP_URL, Chromium in CHROMIUM_PATH and ffmpeg in FFMPEG.
+ * APP_URL, Chromium in CHROMIUM_PATH, ffmpeg in FFMPEG and the built
+ * qs-verify in QS_VERIFY. The terminal on screen shows what that program has
+ * really printed for the request on the page.
  *
  *   npm run app:build && npx vite preview app &
  *   APP_URL=http://127.0.0.1:4173 tsx scripts/record-demo.ts out.mp4
  *
  * With SHOTS=folder it also takes the README's screenshots on the way.
  */
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { type Locator, chromium } from "@playwright/test";
 
 const out = process.argv[2] ?? "demo.mp4";
@@ -50,6 +55,8 @@ const overlay = () =>
       #rec-say:empty { opacity: 0 }
       #rec-card { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; gap: 18px; text-align: center; background: linear-gradient(rgba(8,6,20,.62), rgba(8,6,20,.82)), url(/scene/hero.webp) center/cover; opacity: 0; transition: opacity .5s; pointer-events: none; color: #fff }
       #rec-card b { font: 400 84px/1.02 var(--serif); letter-spacing: -.025em } #rec-card span { font: 500 26px/1.5 var(--sans); color: #e4dbf8; max-width: 900px; margin: auto }
+      #rec-term { position: fixed; right: 28px; top: 92px; z-index: 98; width: 760px; max-height: 520px; overflow: hidden; margin: 0; padding: 40px 22px 18px; border-radius: 14px; background: #07060f; border: 1px solid #6f62a8; box-shadow: 0 24px 80px #000; color: #e9e4ff; font: 500 14.5px/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none }
+      #rec-term::before { content: "a separate program: qs-verify"; position: absolute; left: 22px; top: 12px; color: #ffcf8a; font-size: 13px }
       #rec-dot { position: fixed; left: 0; top: 0; z-index: 101; width: 26px; height: 26px; margin: -13px; border-radius: 50%; background: rgba(255,207,138,.4); border: 2px solid #ffcf8a; transition: transform .55s cubic-bezier(.3,.8,.3,1), box-shadow .2s; transform: translate(1100px, 640px); pointer-events: none }`;
     document.head.append(css);
     for (const id of ["rec-say", "rec-card", "rec-dot"]) document.body.append(Object.assign(document.createElement("div"), { id, ariaHidden: "true" }));
@@ -64,6 +71,15 @@ const card = async (title: string, text: string, s: number) => {
   }, [title, text] as const);
   await wait(s);
 };
+/** What the separate program printed, or nothing to take the terminal away. */
+const terminal = (text?: string) =>
+  page.evaluate((t) => {
+    document.getElementById("rec-term")?.remove();
+    if (t) document.body.append(Object.assign(document.createElement("pre"), { id: "rec-term", textContent: t }));
+  }, text);
+const key = join(mkdtempSync(join(tmpdir(), "qs-")), "key");
+const verifier = (input: string | undefined, ...args: string[]) =>
+  execFileSync(process.env.QS_VERIFY ?? "qs-verify", [...args, "--key", key], { input, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
 const uncover = () =>
   page.evaluate(() => {
     document.getElementById("rec-card")!.style.opacity = "0";
@@ -154,6 +170,41 @@ await click(takeover.getByRole("button", { name: "Attack" }));
 await cut(() => takeover.getByText("Refused.").waitFor(), "Refused on chain. The old key alone can't change anything.");
 await show(takeover);
 await wait(3.2);
+
+await open("Lab");
+await say("Most stolen money leaves with a valid signature. We rebuilt twelve thefts on testnet: 5,340 XLM gone without our shield, 42 with it.");
+await wait(6);
+await shot("lab");
+await page.evaluate(() => void (location.hash = "#/lab/coincheck"));
+await say("Coincheck, 2018: one key, one hot wallet. Let's do it again, right now.");
+await wait(1);
+await click(button("Run it now"));
+await cut(() => page.getByTestId("side-shielded").getByText("XLM stolen").waitFor(), "The ordinary account is empty. The shielded one lost nothing, with nobody watching.");
+await show(page.getByTestId("side-shielded"), "start");
+await wait(6);
+
+await page.evaluate(() => void (location.hash = "#/shield"));
+await say("Bybit's signers saw a harmless payment and signed a theft. So a second program reads what you really sign. In real life it belongs on another device.");
+const printed = verifier(undefined, "keygen");
+await page.getByLabel("What keygen has printed").fill(printed);
+await show(page.getByTestId("handoff"), "start");
+await wait(3);
+await click(button("Build the account"));
+await cut(() => page.locator('button:text-is("Sign as the owner"):enabled').waitFor(), "This page lies on purpose. It shows a payment of 50 XLM to Alice.");
+await show(page.locator(".screen"));
+await wait(3);
+await click(button("Sign as the owner"));
+const request = page.getByTestId("request");
+await request.waitFor();
+await terminal(`$ qs-verify inspect request.txt\n\n${verifier(await request.inputValue(), "inspect").trim()}`);
+await say("The program decodes the request itself. It is 900 XLM, to somebody who isn't Alice.");
+await wait(7);
+await shot("shield");
+await terminal();
+await click(button("Send it without asking"));
+await cut(() => page.getByText("The verifier hasn't agreed to this.").waitFor(), "And without its signature the account refuses, although the owner's key has signed.");
+await show(page.getByText("The verifier hasn't agreed to this."));
+await wait(4);
 
 await open("Rescue");
 await say("What if a thief already has your key, and nobody is watching? Turn on two-key mode.");

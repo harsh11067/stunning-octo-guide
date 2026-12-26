@@ -9,6 +9,7 @@ Everything a judge needs on one page. Every claim here can be checked, and the l
 | **Event** | Stellar Hacks: Full Orbit |
 | **Code** | <https://github.com/harsh11067/stunning-octo-guide> (Apache-2.0) |
 | **Network** | Stellar testnet, Protocol 30 |
+| **Video** | [Two and a half minutes](https://github.com/harsh11067/stunning-octo-guide/releases/download/v3.0.0/demo.mp4), recorded from the real app on testnet |
 | **Check it in one command** | `npm ci && npm run verify` |
 
 ## The problem

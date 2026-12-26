@@ -32,9 +32,15 @@ A Stellar address **is** an Ed25519 public key. A large quantum computer could t
 
 ## See it
 
-<img src="./docs/assets/demo.webp" alt="Recording of the web app on testnet: a thief gets the key, the owner stops them, and a tower rescues a sleeping account" width="100%">
+<a href="https://github.com/harsh11067/stunning-octo-guide/releases/download/v3.0.0/demo.mp4"><img src="./docs/assets/demo.webp" alt="Recording of the web app on testnet: a theft is run again, a lying page is exposed, and a sleeping account is carried to safety" width="100%"></a>
+
+[The whole video, two and a half minutes](https://github.com/harsh11067/stunning-octo-guide/releases/download/v3.0.0/demo.mp4), three times slower than this and with captions. Waiting for the network is cut out, and each cut says so.
 
 <table>
+<tr>
+<td width="50%"><img src="./docs/assets/lab.jpg" alt="The Lab page: 5,340 of 12,000 XLM stolen without the shield, 42 with it"><br><b>Lab.</b> Pick a famous theft and run it again, against both accounts.</td>
+<td width="50%"><img src="./docs/assets/shield.jpg" alt="The Shield page says 50 XLM to Alice, while qs-verify shows a payment of 900 XLM to somebody else"><br><b>Shield.</b> The page lies. The separate program reads what you really sign.</td>
+</tr>
 <tr>
 <td width="50%"><img src="./docs/assets/rescue.jpg" alt="The Rescue page: a thief holds the key and has queued all 1,000 XLM, with the time left and the buttons to stop it"><br><b>Rescue.</b> Hand your key to a thief on testnet, then stop them, or sleep through it.</td>
 <td width="50%"><img src="./docs/assets/lifeboat.jpg" alt="The Lifeboat page after a rescue: 9,900 XLM are in a post-quantum account and the owner is still asleep"><br><b>Lifeboat.</b> Break Ed25519 in a simulation and carry a sleeping stranger's money to safety.</td>
