@@ -21,6 +21,7 @@ jobs:
       - run: stellar contract build --out-dir target/wasm
       - run: scripts/build-drill.sh
       - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test -p qs-verify
       - run: cargo test -p quanta-tests
         env:
           PROPTEST_CASES: 256
@@ -34,14 +35,14 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm test
       - run: npm run verify:nums
       - name: Interop vectors are up to date
-        run: npx tsx scripts/gen-vectors.ts && git diff --exit-code vectors
+        run: npx tsx scripts/gen-vectors.ts && npx tsx scripts/gen-witness-vectors.ts && git diff --exit-code vectors
       - name: Generated docs match proof.json
-        run: npm run docs:render && git diff --exit-code README.md docs/PROOF.md docs/BENCHMARKS.md
+        run: npm run docs:render && git diff --exit-code README.md docs/PROOF.md docs/BENCHMARKS.md docs/v3/REPLAY-LAB.md
   app:
     runs-on: ubuntu-24.04
     env:
@@ -52,7 +53,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps chromium
       # The testnet flows need Friendbot, and the wallet flow needs the extension, so they run by hand: npm run app:test
       - run: npm run app:test -- story pages passkey wallet scene
@@ -60,7 +61,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        target: [check_auth, verifiers, wots, rescue_auth]
+        target: [check_auth, verifiers, wots, rescue_auth, verifier_decode]
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install nightly --profile minimal

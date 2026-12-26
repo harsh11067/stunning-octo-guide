@@ -22,12 +22,19 @@ export class QuantaError extends Error {
   /** Contract error name, `"InvalidSignature"`, `"NonceUsed"` or `"Unknown"`. */
   readonly code: string;
   readonly detail: string;
+  /** Stroops that it cost, if the transaction landed and then failed. */
+  fee?: bigint;
   constructor(code: string, detail: string) {
     super(code === "Unknown" ? detail : code);
     this.name = "QuantaError";
     this.code = code;
     this.detail = detail;
   }
+}
+
+/** The transaction was sent, and nobody can say yet what became of it. */
+export class OutcomeUnknown extends Error {
+  override readonly name = "OutcomeUnknown";
 }
 
 type HostErrorJson = Record<string, string | number>;

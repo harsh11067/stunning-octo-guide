@@ -18,6 +18,8 @@ export interface PolicyOptions {
   isAccount: (id: string) => Promise<boolean>;
   /** Stroops each account, and each client IP, may cost the sponsor per day. */
   dailyBudget: bigint;
+  /** The most that one transaction may cost. Held back until its real cost is known. */
+  maxFee: bigint;
   requestsPerMinute: number;
   now?: () => number;
 }
@@ -49,8 +51,13 @@ export class Policy {
     if (count > this.#o.requestsPerMinute) throw new Refused(429, "RateLimited", "too many requests, try again in a minute");
   }
 
-  /** Returns the parties whose budget the call counts against. */
-  async check(call: AuthorizedCall, ip: string): Promise<string[]> {
+  /**
+   * Refuses the call, or counts the most it can cost against everyone it is
+   * for. That happens here, in one step with the check, or many requests at
+   * once would all find the same budget unused. Returns a function that puts
+   * the real cost in its place.
+   */
+  async admit(call: AuthorizedCall, ip: string): Promise<(cost: bigint) => void> {
     if (call.func.type !== "hostFunctionTypeInvokeContract")
       throw new Refused(403, "NotSponsored", "only contract calls are sponsored");
     const target = Address.fromScAddress(call.func.invokeContract.contractAddress).toString();
@@ -66,16 +73,22 @@ export class Policy {
     }
     for (const p of parties)
       if (this.#used(p) >= this.#o.dailyBudget) throw new Refused(429, "BudgetExhausted", `the daily fee budget of ${p} is used up`);
-    return [...parties];
+    this.#add(parties, this.#o.maxFee);
+    const day = this.#day();
+    return (cost) => {
+      if (this.#day() === day) this.#add(parties, cost - this.#o.maxFee);
+    };
   }
 
-  charge(parties: string[], stroops: bigint): void {
-    const day = Math.floor(this.#now() / DAY);
-    for (const p of parties) this.#spent.set(p, { day, stroops: this.#used(p) + stroops });
+  #add(parties: Iterable<string>, stroops: bigint): void {
+    for (const p of parties) this.#spent.set(p, { day: this.#day(), stroops: this.#used(p) + stroops });
+  }
+  #day(): number {
+    return Math.floor(this.#now() / DAY);
   }
 
   #used(party: string): bigint {
     const s = this.#spent.get(party);
-    return s?.day === Math.floor(this.#now() / DAY) ? s.stroops : 0n;
+    return s?.day === this.#day() ? s.stroops : 0n;
   }
 }

@@ -1,4 +1,4 @@
-import { type AuthorizedCall, FeeAccount, QuantaError, type Submitter, invocation, transferArgs } from "@quantaswitch/sdk";
+import { type AuthorizedCall, FeeAccount, OutcomeUnknown, QuantaError, type Submitter, invocation, transferArgs } from "@quantaswitch/sdk";
 import { Address, Keypair, Networks, Operation, StrKey, rpc, xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it, vi } from "vitest";
 import { Policy, sponsorApp } from "../src/index.ts";
@@ -39,6 +39,7 @@ function setup(o: { fee?: bigint; dailyBudget?: bigint; rpm?: number; submit?: S
       allow: [TOKEN],
       isAccount: async (x) => x === ACCOUNT,
       dailyBudget: o.dailyBudget ?? 1_000n,
+      maxFee: 700n,
       requestsPerMinute: o.rpm ?? 100,
       now: () => clock.now,
     }),
@@ -93,6 +94,27 @@ describe("sponsor", () => {
     const { post } = setup({ fee: 1_000n });
     expect((await post(call(TOKEN, ACCOUNT))).status).toBe(200);
     expect(await post(call(TOKEN, OTHER))).toMatchObject({ status: 429, code: "BudgetExhausted" });
+  });
+
+  it("charges for transactions that land and fail, and frees what a refusal before sending held", async () => {
+    let fail: Error = Object.assign(new QuantaError("NonceUsed", "x"), { fee: 500n });
+    const { post, submit } = setup({ submit: () => Promise.reject(fail) });
+    expect((await post(call())).status).toBe(422);
+    fail = new QuantaError("AllowanceExceeded", "refused by the simulation");
+    for (let i = 0; i < 5; i++) expect((await post(call())).status).toBe(422);
+    fail = new OutcomeUnknown("did not land");
+    expect((await post(call())).status).toBe(502);
+    // 500 for the failure, and the full 700 for the one that vanished.
+    expect(await post(call())).toMatchObject({ status: 429, code: "BudgetExhausted" });
+    expect(submit).toHaveBeenCalledTimes(7);
+  });
+
+  it("many requests at once don't share one budget", async () => {
+    const { post, submit } = setup({ submit: () => new Promise((r) => setTimeout(() => r({ hash: "aa", fee: 10n, cpu: 1, bytes: 1 }), 20)) });
+    const all = await Promise.all(Array.from({ length: 6 }, () => post(call())));
+    expect(all.filter((r) => r.status === 200)).toHaveLength(2);
+    expect(submit).toHaveBeenCalledTimes(2);
+    expect((await post(call())).status).toBe(200);
   });
 
   it("limits the request rate", async () => {

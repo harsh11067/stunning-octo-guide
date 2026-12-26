@@ -210,7 +210,7 @@ export class Heist {
         names: this.hot.names,
         touches: [this.hot.id, d.native_token, d.canary_ed25519, d.canary_p256],
         // A payment is taken off the queue before the token is asked for it.
-        writes: rescueKeys(this.hot.id),
+        writes: rescueKeys(this.hot.id, { paid: [this.#thief.publicKey()] }),
         keys: [balanceKey(d.native_token, this.hot.id)],
       });
       this.#tell({ who: "thief", text, hash: r.hash, refusal: r.error });

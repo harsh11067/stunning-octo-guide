@@ -26,6 +26,18 @@ it("never loses a rotated key, even if the outcome of the transaction is unknown
   expect(hashOf(reopened.nextPq())).not.toBe(next);
 });
 
+it("signs with a break-glass sheet once, and keeps that call until it has landed", () => {
+  const signed = { func: "AA==", auth: ["AQ=="], until: 7, pq: "00" };
+  const w = Wallet.open("a");
+  expect(w.rescue).toBeUndefined();
+  w.rescue = signed;
+  expect(() => void (w.rescue = { ...signed, func: "another" })).toThrow(/EEXIST/);
+  expect(Wallet.open("a").rescue).toEqual(signed);
+  expect(statSync(join(dir, "a.json.signed-rescue")).mode & 0o777).toBe(0o600);
+  w.rescued();
+  expect(Wallet.open("a").rescue).toBeUndefined();
+});
+
 it("keeps secrets private and refuses to overwrite or escape its folder", () => {
   expect(statSync(join(dir, "a.json")).mode & 0o777).toBe(0o600);
   expect(() => Wallet.create("a")).toThrow(/already exists/);

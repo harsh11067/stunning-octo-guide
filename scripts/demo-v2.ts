@@ -176,7 +176,7 @@ class Vault {
       names: this.hot.names,
       ...o,
       touches: o.touches ?? [this.hot.id, ...canaries],
-      keys: rescueKeys(this.hot.id),
+      keys: rescueKeys(this.hot.id, { paid: [this.thief.publicKey(), this.payer.publicKey()] }),
       expect: error,
     });
     add({ id, name, expect: "fail", error: r.error, tx: r.hash, explorer: explorer(r.hash) });

@@ -2,24 +2,27 @@
 
 | Layer | Where | Status |
 |---|---|---|
-| Contract tests, with really signed authorization entries | `contracts/tests` | 231 tests pass, 105 for version 1 and 126 for version 2 and the Lifeboat |
+| Contract tests, with really signed authorization entries | `contracts/tests` | 275 tests pass, 105 for version 1 and 170 for version 2, the shield and the Lifeboat |
 | Authorization matrix | table in `docs/ARCHITECTURE.md` §2.5, parsed by `suite/matrix.rs` | every cell, allowed and denied |
-| Property tests of the invariants | `suite/invariants.rs`, `suite/rescue_invariants.rs` | random operation sequences. For v2: random fights between an owner, a thief with some of the keys, guardians, a helper and strangers. Another one is about payments in two-key mode and knows which keys really signed |
+| Property tests of the invariants | `suite/invariants.rs`, `suite/rescue_invariants.rs`, `suite/shield_invariants.rs` | random operation sequences. For v2: random fights between an owner, a thief with some of the keys, guardians, a helper and strangers. Another one is about payments in two-key mode and knows which keys really signed. For the shield: a thief nobody watches, contracts that change their mind, a stolen mandate, the breaker, and `M…` addresses |
+| The verifier `qs-verify` | `tools/qs-verify`, `vectors/witness.json` | 8 tests: the same requests must give the same words and flags in Rust, TypeScript and the contract |
+| Twelve thefts, with and without the shield | `npm run lab` → `proof.json`, [v3/REPLAY-LAB.md](./v3/REPLAY-LAB.md) | 5,340 of 12,000 XLM stolen without, 42 with it |
 | Interop vectors: TypeScript ↔ RustCrypto ↔ Soroban host | `vectors/interop.json`, `suite/interop.rs` | ML-DSA 44/65/87, proof of possession, WOTS, signature encoding, OpenZeppelin digests, both canary keys |
 | OpenZeppelin adapter against OpenZeppelin's own account and verifier | `suite/oz.rs`, code in `contracts/tests/oz` | canary trip, thresholds, wrong keys, unusable setups |
 | Compiled wasm, not only native code | `suite/wasm.rs` | factory, address binding, costs |
-| Mutation testing | see below | version 1: all 371 that compile are caught. Version 2: 681 of 684, and the other 3 change nothing |
-| SDK, sponsor, watchtower, radar, CLI, app | `packages/*/test`, `app/test` | 135 tests pass |
-| Web app in Chromium, production build | `app/e2e`: `story`, `pages`, `scene`, `passkey` | 11 tests pass. Every page is also checked with axe-core and at phone width |
+| Mutation testing | see below | 1,683 that compile. 1,678 are caught, the other 5 change nothing |
+| SDK, sponsor, watchtower, radar, CLI, app | `packages/*/test`, `app/test` | 156 tests pass |
+| Web app in Chromium, production build | `app/e2e`: `story`, `pages`, `scene`, `passkey` | 13 tests pass. Every page is also checked with axe-core and at phone width |
 | Web app on testnet: ceremony, attacks, Q-Day, recovery sheet, passkey, guardians with veto, Radar, canaries, live events, proof | `app/e2e`: `chain`, `live` | 7 tests pass |
 | Web app on testnet, version 2 and Lifeboat: a sleeping account carried to its haven, a theft in two-key mode, a theft stopped by the owner, slowed by a guardian, and stopped by the Sentinel while the owner sleeps, the stage of any account, the release dossiers, a dormancy plan | `app/e2e/rescue.spec.ts` | 8 tests pass |
+| Web app on testnet, version 3: two thefts replayed by the browser, and a lying page that the real `qs-verify` exposes | `app/e2e/lab.spec.ts` | 3 tests pass. The last needs `QS_VERIFY=<path of the program>` |
 | Web app with the real Freighter/Varial extension on testnet | `app/e2e/wallet.spec.ts`, see below | passes with version 5.55.0 |
-| Fuzzing | `fuzz`, see below | 4 targets, nothing found |
-| Old code against new code: Differential Authorization Replay | `tools/dar`, see below | 19,696 requests per release |
+| Fuzzing | `fuzz`, see below | 5 targets, nothing found |
+| Old code against new code: Differential Authorization Replay | `tools/dar`, see below | 21,336 requests per release |
 | Testnet end to end | `npm run demo`, `npm run demo:v2` → `proof.json` | 35 and 62 steps, 12 and 22 of them refused as expected |
 | The watchtower against a real theft on testnet | `npm run drill:sentinel` | finds the account, freezes it, reports |
 | A backup tower that was never told about an account | `npm run drill:backup` | finds it on the ledger and carries it to its haven, in 80 seconds |
-| Independent check of the above | `npm run verify` | 111 checks, reads testnet only |
+| Independent check of the above | `npm run verify` | 210 checks, reads testnet only |
 
 No contract test mocks authorization: entries are built and signed the way a client does it.
 
@@ -45,16 +48,17 @@ Without the extension, that test is skipped. [WALLET.md](./WALLET.md) is the sam
 
 ## Fuzzing
 
-Four `cargo-fuzz` targets. Each has a firm rule instead of only looking for crashes.
+Five `cargo-fuzz` targets. Each has a firm rule instead of only looking for crashes.
 
 | Target | Rule |
 |---|---|
 | `check_auth` | Signatures of every kind, bent or made up, in every phase. The account accepts one only if it is exactly what the key signed |
 | `rescue_auth` | The same for the v2 account, whose signatures also carry an epoch and an end |
 | `verifiers` | The same for the OpenZeppelin verifier with all three ML-DSA sizes, and for the canary |
+| `verifier_decode` | The verifier's two decoders never crash and never read two different things, also in bent versions of real requests |
 | `wots` | For two different messages, each has a digit below the other's, so nobody can turn one one-time signature into another. A changed chain never leads to the same root |
 
-Run of 2026-12-24, five minutes each: 260,118, 174,084 and 42,419 inputs. `rescue_auth` followed on 2026-12-26 with 223,912. Nothing found. CI runs each target for a minute.
+Run of 2026-12-24, five minutes each: 260,118, 174,084 and 42,419 inputs. `rescue_auth` followed on 2026-12-26 with 223,912, and `verifier_decode` with 3,487,339 in 100 seconds. Nothing found. CI runs each target for a minute.
 
 ```bash
 rustup toolchain install nightly && cargo install cargo-fuzz --version 0.13.2 --locked
@@ -93,6 +97,12 @@ cargo mutants -j2 --timeout 240 --package quanta-account-v2 --package quanta-fac
   --test-package quanta-tests -- -- rescue incident releases
 ```
 
+Later on 2026-12-26 for everything that came after: two-key mode (54 that compile, 53 caught), the Lifeboat (77, of which 76) and the shield (497, all caught). The two that are left change nothing: a guard before a check that refuses the same, and the event for exactly zero. Some of these places were already in the runs above.
+
+```bash
+cargo mutants -j3 --package quanta-account-v2 --package lifeboat --test-package quanta-tests -- -- rescue shield two_keys lifeboat
+```
+
 `lockdown.rs` is left out because version 2 compiles version 1's file, which the first run covered. A few mutants of the second command need `QUANTA_REBUILD=1` too: those in `pin_if_policy_violated` and in the checks of a release change.
 
 ## A false alarm worth keeping
@@ -101,7 +111,7 @@ On 2026-12-26 the random fights for v2 failed once: two guardians had made the t
 
 ## Differential Authorization Replay
 
-An upgrade of an account's code is safe only if nobody gains a right by it. `tools/dar` puts the same 19,696 requests to the old and to the new wasm and lists every answer that changed from no to yes. They combine 8 states of the account with every kind of signature, good and bad, and with every kind of call. The old code allows 801 of them. `scripts/release-dossier.sh` writes the result into `releases/`, and CI checks that it comes out the same, byte for byte.
+An upgrade of an account's code is safe only if nobody gains a right by it. `tools/dar` puts the same 21,336 requests to the old and to the new wasm and lists every answer that changed from no to yes. They combine 8 states of the account with every kind of signature, good and bad, and with every kind of call. The old code allows 801 of them. `scripts/release-dossier.sh` writes the result into `releases/`, and CI checks that it comes out the same, byte for byte.
 
 | Release in the drill | Refusals that became permissions |
 |---|---|

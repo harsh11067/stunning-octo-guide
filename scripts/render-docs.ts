@@ -1,5 +1,6 @@
-/** Fills the generated tables in README.md, docs/PROOF.md and docs/BENCHMARKS.md from proof.json. */
+/** Fills the generated tables in README.md and docs/ from proof.json. */
 import { readFileSync, writeFileSync } from "node:fs";
+import { INCIDENTS, type LaneResult, type Replay } from "../packages/lab/src/index.ts";
 
 interface Row {
   id: string;
@@ -12,8 +13,14 @@ interface Row {
   fee_stroops?: string;
   tx_bytes?: number;
 }
+interface Lab {
+  ran_at: string;
+  stake_each: number;
+  total: { replays: number; at_stake: number; lost_baseline: number; lost_shielded: number };
+  replays: Record<string, Replay>;
+}
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
-const proof = JSON.parse(read("proof.json")) as { generated_at: string; contracts: Record<string, string>; rows: Row[]; v2: { generated_at: string; contracts: Record<string, string>; rows: Row[] } };
+const proof = JSON.parse(read("proof.json")) as { generated_at: string; contracts: Record<string, string>; rows: Row[]; v2: { generated_at: string; contracts: Record<string, string>; rows: Row[] }; lab: Lab };
 const d = JSON.parse(read("deployments.json"));
 
 function fill(path: string, name: string, body: string): void {
@@ -36,6 +43,55 @@ const table = (run: { generated_at: string; rows: Row[] }) =>
 fill("docs/PROOF.md", "proof", table(proof));
 fill("docs/PROOF.md", "proof-v2", table(proof.v2));
 
+const c = (id: string) => `[\`${id}\`](https://stellar.expert/explorer/testnet/${id.startsWith("G") ? "account" : "contract"}/${id})`;
+const { lab } = proof;
+const run = INCIDENTS.flatMap((i) => (lab.replays[i.id] ? [{ i, r: lab.replays[i.id]! }] : []));
+const n = (x: number) => x.toLocaleString("en-US");
+fill(
+  "README.md",
+  "lab",
+  [
+    `| What happened | Reported loss | Without the shield | With it |`,
+    "|---|---|---|---|",
+    ...run.map(({ i, r }) => `| [${i.name}](./docs/v3/REPLAY-LAB.md#${i.id})${i.when ? `, ${i.when}` : ""} | ${i.loss} | ${n(r.baseline.lost)} | **${n(r.shielded.lost)}** |`),
+    `| **All ${lab.total.replays}**, of ${n(lab.total.at_stake)} XLM on each side | | **${n(lab.total.lost_baseline)}** | **${n(lab.total.lost_shielded)}** |`,
+  ].join("\n"),
+);
+const side = (title: string, l: LaneResult) =>
+  [
+    `**${title}: ${n(l.lost)} of ${n(lab.stake_each)} XLM stolen.** Account ${c(l.account)}`,
+    "",
+    ...l.steps.map((s, k) => {
+      const tx = s.tx ? ` ([\`${s.tx.slice(0, 8)}…\`](https://stellar.expert/explorer/testnet/tx/${s.tx}))` : "";
+      return `${k + 1}. ${{ done: "✅", refused: `❌ \`${s.error}\``, said: "💬" }[s.result]} ${s.what}${tx}`;
+    }),
+  ].join("\n");
+fill(
+  "docs/v3/REPLAY-LAB.md",
+  "lab",
+  [
+    `Run of ${lab.ran_at.slice(0, 16).replace("T", " ")} UTC. ✅ happened on chain, ❌ was refused on chain, 💬 isn't a transaction.`,
+    ...run.map(({ i, r }) =>
+      [
+        `<a id="${i.id}"></a>`,
+        `### ${i.name}${i.when ? `, ${i.when}` : ""}`,
+        "",
+        `**Reported loss:** ${i.loss}. ${i.how} (${i.sources.map((s) => `[${s.name}](${s.url})`).join(", ")})`,
+        "",
+        `**The replay.** ${i.replay}`,
+        "",
+        side(i.baseline, r.baseline),
+        "",
+        side("With the shield", r.shielded),
+        "",
+        `**What stops it.** ${i.defense}`,
+        "",
+        `**What it doesn't solve.** ${i.still}`,
+      ].join("\n"),
+    ),
+  ].join("\n\n"),
+);
+
 const all = [...proof.rows, ...proof.v2.rows];
 fill(
   "README.md",
@@ -43,13 +99,13 @@ fill(
   [
     "| | |",
     "|---|---|",
+    `| **${lab.total.replays}** | kinds of theft replayed against two accounts each. Stolen: ${n(lab.total.lost_baseline)} of ${n(lab.total.at_stake)} XLM without the shield, ${n(lab.total.lost_shielded)} with it |`,
     `| **${all.length}** | steps of two demos on testnet. ${all.filter((r) => r.tx).length} have a transaction you can open, the others are refused before they become one |`,
     `| **${all.filter((r) => r.expect !== "ok").length}** | of them are attacks and mistakes, each refused with exactly the expected error |`,
     `| **49.1 billion XLM** | guarded by Ed25519 alone on Mainnet, counted from one complete ledger |`,
   ].join("\n"),
 );
 
-const c = (id: string) => `[\`${id}\`](https://stellar.expert/explorer/testnet/contract/${id})`;
 fill(
   "docs/PROOF.md",
   "contracts",
@@ -88,7 +144,6 @@ fill(
   ].join("\n"),
 );
 
-const n = (x: number) => x.toLocaleString("en-US");
 fill(
   "docs/BENCHMARKS.md",
   "testnet",

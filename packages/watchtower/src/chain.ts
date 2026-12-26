@@ -1,5 +1,5 @@
 import { type QuantaSwitch, readAccounts, sendAndWait, toHex } from "@quantaswitch/sdk";
-import { Contract, type Keypair, Operation, SorobanDataBuilder, TransactionBuilder, type rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { Address, Contract, type Keypair, Operation, SorobanDataBuilder, TransactionBuilder, type rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import type { Chain, ChainEvent } from "./types.ts";
 
 const symbol = (s: string) => xdr.ScVal.scvSymbol(s).toXdr("base64");
@@ -56,6 +56,17 @@ export class RpcChain implements Chain {
       canaries.map((c) => this.#qs.canary(c).view<boolean>("is_tripped").catch(() => false)),
     );
     return new Set(canaries.filter((_, i) => states[i]));
+  }
+
+  async lifetimes(ids: string[]): Promise<Record<string, number>> {
+    if (ids.length === 0) return {};
+    const { entries, latestLedger } = await this.#qs.server.getLedgerEntries(...ids.map((id) => new Contract(id).getFootprint()));
+    return Object.fromEntries(
+      entries.flatMap((e) => {
+        const until = e.liveUntilLedgerSeq ?? 0;
+        return e.val.type === "contractData" && until >= latestLedger ? [[Address.fromScAddress(e.val.contractData.contract).toString(), until]] : [];
+      }),
+    );
   }
 
   async sync(account: string): Promise<string> {

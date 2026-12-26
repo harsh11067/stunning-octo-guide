@@ -39,6 +39,7 @@ impl DrillMarket {
     /// Sells `amount` of `sell` for as much of `buy`. Returns what it says it
     /// has paid, which isn't always the truth.
     pub fn swap(env: Env, who: Address, sell: Address, buy: Address, amount: i128) -> i128 {
+        who.require_auth();
         let me = env.current_contract_address();
         let mode = Self::mode(env.clone());
         let take = if mode == Mode::Greedy {

@@ -2,6 +2,22 @@
 
 Every version runs on testnet only. None has been audited independently.
 
+## 3.0.0 · 2026-12-26
+
+**The right key, the wrong meaning.**
+
+- **The shield** for v2 accounts: known destinations, no standing allowances, a breaker inside the account, and a second program whose signature the account demands for dangerous requests
+- **`execute`**: the owner signs what may leave and what must arrive, and the account compares its real balances
+- **`qs-verify`**: a separate Rust program with two decoders that reads a request before you sign
+- **Mandates** for agents, and **tripwires** that look the same on chain
+- After a guardian recovery, the money can go to the haven, and nothing can be loosened for 30 days
+- Payments signed today are worthless in two minutes, everything else in 15
+- **The Replay Lab**: twelve thefts on testnet, each with and without the shield
+- App: Lab and Shield pages
+- Watchtower: opens tripwires, asks several RPC operators and compares them, keeps canaries alive
+- Fixed: the command line signed a break-glass rescue again on each retry, although the sheet is a one-time key. It now signs once and sends the same call again
+- Fixed: the sponsor paid for transactions that failed on chain without charging anyone, and parallel requests shared one budget
+
 ## 2.1.0 · 2026-12-26
 
 **For people who sleep, and for accounts that can't be upgraded.**

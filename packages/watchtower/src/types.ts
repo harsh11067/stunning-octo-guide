@@ -12,6 +12,8 @@ export interface Chain {
   events(from: number | string, limit: number): Promise<{ events: ChainEvent[]; cursor: string; scannedTo: number }>;
   accounts(ids: string[]): Promise<AccountState[]>;
   tripped(canaries: string[]): Promise<Set<string>>;
+  /** The ledger until which each contract stays live. Those that are archived are left out. */
+  lifetimes(ids: string[]): Promise<Record<string, number>>;
   /** Both return the transaction hash. Both are permissionless on chain. */
   sync(account: string): Promise<string>;
   extendTtl(account: string): Promise<string>;

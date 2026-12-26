@@ -1,4 +1,4 @@
-import { type AuthorizedCall, QuantaError, type Submitter } from "@quantaswitch/sdk";
+import { type AuthorizedCall, OutcomeUnknown, QuantaError, type Submitter } from "@quantaswitch/sdk";
 import { xdr } from "@stellar/stellar-sdk";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -37,9 +37,14 @@ export function sponsorApp(o: {
       const ip = o.clientIp(c.req.raw.headers, c.env);
       o.policy.rateLimit(ip);
       const call = decode(await c.req.json().catch(() => undefined));
-      const parties = await o.policy.check(call, ip);
-      const r = await o.submitter.submit(call);
-      o.policy.charge(parties, r.fee);
+      const settle = await o.policy.admit(call, ip);
+      const r = await o.submitter.submit(call).catch((e: unknown) => {
+        // Nobody else pays for a transaction that lands and then fails. If its
+        // end is unknown, the worst is assumed.
+        if (!(e instanceof OutcomeUnknown)) settle((e instanceof QuantaError && e.fee) || 0n);
+        throw e;
+      });
+      settle(r.fee);
       return c.json({ ...r, fee: `${r.fee}`, value: r.value?.toXdr("base64") });
     } catch (e) {
       if (e instanceof Refused) return c.json({ error: { code: e.code, message: e.message } }, e.status);

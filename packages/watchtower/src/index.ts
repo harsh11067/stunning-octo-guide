@@ -97,7 +97,15 @@ export class Watchtower {
   async reconcile(): Promise<void> {
     const { latestLedger } = await this.#chain.health();
     const accounts = await this.#chain.accounts(this.#store.accounts());
-    const tripped = await this.#chain.tripped([...new Set(accounts.flatMap((a) => a.canaries))]);
+    const canaries = [...new Set([...this.#o.trustedCanaries, ...accounts.flatMap((a) => a.canaries)])];
+    const [tripped, live] = await Promise.all([this.#chain.tripped(canaries), this.#chain.lifetimes(canaries)]);
+    for (const c of canaries) {
+      const until = live[c];
+      // Accounts treat a canary they can't read as if it might have tripped.
+      if (until === undefined)
+        this.#alert({ key: `gone:${c}:${Math.floor(latestLedger / 17_280)}`, severity: "critical", text: `Canary ${c} can't be found on chain. Either it was archived, or the network was reset. Accounts that chose it may refuse Ed25519 until it is restored.` });
+      else if (until - latestLedger < this.#o.ttlThreshold) await this.#act(c, "extend", () => this.#chain.extendTtl(c));
+    }
     for (const c of tripped)
       this.#alert(
         this.#o.trustedCanaries.includes(c)

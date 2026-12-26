@@ -11,6 +11,15 @@ interface Saved {
   sessions: Record<string, string>;
 }
 
+export interface SignedRescue {
+  func: string;
+  auth: string[];
+  /** Hash of the ML-DSA key that it installs. */
+  pq: string;
+  /** The last ledger in which it can land. */
+  until: number;
+}
+
 const DIR = process.env.QUANTA_HOME ?? ".quanta";
 
 /** Testnet keys in a file only this user can read. The break-glass phrase is never stored. */
@@ -80,6 +89,23 @@ export class Wallet {
     this.#data.pq_seed = toHex(this.#stagedSeed());
     this.save();
     rmSync(this.#staged);
+  }
+  /**
+   * The one call that the break-glass sheet has signed. Two different ones
+   * would let others forge a third, so a retry sends this again.
+   */
+  get rescue(): SignedRescue | undefined {
+    return existsSync(this.#rescue) ? (JSON.parse(readFileSync(this.#rescue, "utf8")) as SignedRescue) : undefined;
+  }
+  set rescue(r: SignedRescue) {
+    writeFileSync(this.#rescue, `${JSON.stringify(r)}\n`, { mode: 0o600, flag: "wx" });
+  }
+  /** Once it has landed. */
+  rescued(): void {
+    rmSync(this.#rescue, { force: true });
+  }
+  get #rescue() {
+    return `${this.#path}.signed-rescue`;
   }
   get #staged() {
     return `${this.#path}.next-pq-seed`;

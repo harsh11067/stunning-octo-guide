@@ -1,33 +1,33 @@
 {
   "network": "testnet",
   "passphrase": "Test SDF Network ; September 2015",
-  "generated_at": "2026-12-26T00:08:35.770Z",
+  "generated_at": "2026-12-26T09:22:20.567Z",
   "contracts": {
     "factory": "CAYOG47XRDUNGHNQYTPRRCSESUKC4MEUD45QYJDLPBQ7ZCIYLW2G3ACH",
     "canary_ed25519": "CC45MX6FIAD55IMHJ77YY5U2TPN3FS5V5ZCRHVGCICZMPS4EDKJ7BFEC",
     "canary_p256": "CD7DC2NEZTWQVLTZFU66HJ5LOFC2SDWJCPZB3QU6VYZYLGFSD4CX2XUA",
-    "example_account": "CAGFQFFZ4FIGNUPYNCH624MPRLLC35QHYF64XYK7A7CLOJQ4OEBLTYYV",
-    "demo_canary_SIMULATION": "CCVLSSHHFU2Y2W2KPOU6TUWYW4L3XSCJ5LK7HQTVYUE4FQWAA5T4CDTH",
-    "example_openzeppelin_account": "CDMLGRSJABJQXOOTGAJYZZZO3ST6R62JRV36TN3ANKQ7LYDWTIWVTBER",
-    "demo_canary_p256_SIMULATION": "CAQ2DRXD6MQ6YH4EOI2OGHOPRPWEXJRFF3ZCL5Y4LNKDTZOWFIGATLIN"
+    "demo_canary_SIMULATION": "CCIT3FUZL2VDHO72YZQRK56AKULAHYD5SLOV5KANAIO2YRFZAY2WPQBX",
+    "example_account": "CDJPDDWFDIJ3SUB3RMURU72TD4KIBNIDO3H4TM7Q2GJLLNVM2GXSJXIC",
+    "example_openzeppelin_account": "CCG6MQ7WDPX776UD3JENEV2D2AY23FTPK4JLV5IB5NLHOWFWE427BDQ5",
+    "demo_canary_p256_SIMULATION": "CBXAL4VBMHX4FY23NAI3BLSF3ECNBRTKA5BEJZT2GOYCAGKQZI27I4TC"
   },
   "rows": [
     {
       "id": "1",
       "name": "deploy via factory at the predicted address",
       "expect": "ok",
-      "tx": "62a497eeda7a89f0c7eccb5715e6179ba2694c11f4d3cac72de138f969de146b",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/62a497eeda7a89f0c7eccb5715e6179ba2694c11f4d3cac72de138f969de146b",
-      "cpu": 1873421,
-      "fee_stroops": "867177",
+      "tx": "ba0e2b9fcab120312c976e0a59e51f25115d6285670e795320fb1e71e04ce21f",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/ba0e2b9fcab120312c976e0a59e51f25115d6285670e795320fb1e71e04ce21f",
+      "cpu": 1872277,
+      "fee_stroops": "867176",
       "tx_bytes": 592
     },
     {
       "id": "2",
       "name": "Classical: Ed25519 spends 10 XLM",
       "expect": "ok",
-      "tx": "f4b691902a8bdc71b573b4023638b83bfe4b3fb1d410aaa069780bd366c6b461",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/f4b691902a8bdc71b573b4023638b83bfe4b3fb1d410aaa069780bd366c6b461",
+      "tx": "8f74332a82ee1829785c88f0c0ccd63c487e0995fe63f49296e1a76b4f8e0090",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/8f74332a82ee1829785c88f0c0ccd63c487e0995fe63f49296e1a76b4f8e0090",
       "cpu": 1867248,
       "fee_stroops": "10000",
       "tx_bytes": 1024
@@ -36,9 +36,9 @@
       "id": "3",
       "name": "ARM: commit ML-DSA-65 key with proof of possession, both canaries, sunset 2030",
       "expect": "ok",
-      "tx": "4f5abe4615c603363a4a378cdb30b8da8db650415a9d1fb6c2484daecf14d2d5",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/4f5abe4615c603363a4a378cdb30b8da8db650415a9d1fb6c2484daecf14d2d5",
-      "cpu": 7253655,
+      "tx": "924bd9d4544d1659c7a70c8b9faab706427d2a98bd36337d104c58e1d28b6009",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/924bd9d4544d1659c7a70c8b9faab706427d2a98bd36337d104c58e1d28b6009",
+      "cpu": 7254227,
       "fee_stroops": "957307",
       "tx_bytes": 12772
     },
@@ -47,34 +47,34 @@
       "name": "Armed: forged Ed25519 tries to replace the PQ key",
       "expect": "fail",
       "error": "InsufficientSignature",
-      "tx": "4e864c13ecb6343edcbdce87a1059a91cf722a0cb6a977fdeac7551a379e546b",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/4e864c13ecb6343edcbdce87a1059a91cf722a0cb6a977fdeac7551a379e546b"
+      "tx": "5837640d9f8e1bbb7a5ef15c069f4ab4ad18ce30931a47b3a83a9261ae1ac368",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/5837640d9f8e1bbb7a5ef15c069f4ab4ad18ce30931a47b3a83a9261ae1ac368"
     },
     {
       "id": "5",
       "name": "Armed: Ed25519 spends above its allowance",
       "expect": "fail",
       "error": "AllowanceExceeded",
-      "tx": "14c2c40a5abda6c7b4f6977125c7ab56750530693c0b2d72324135fdfa33d598",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/14c2c40a5abda6c7b4f6977125c7ab56750530693c0b2d72324135fdfa33d598"
+      "tx": "b689ef627d49c85d724165bd5d9dd5cf73d3af32a9c6039c24432e90c46438cc",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/b689ef627d49c85d724165bd5d9dd5cf73d3af32a9c6039c24432e90c46438cc"
     },
     {
       "id": "6",
       "name": "session key spends 5 XLM within its cap",
       "expect": "ok",
-      "tx": "f72b197450a23b2e50fd0e1842368449dee6923d1f5d532c424885efd1741bcc",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/f72b197450a23b2e50fd0e1842368449dee6923d1f5d532c424885efd1741bcc",
-      "cpu": 3193106,
-      "fee_stroops": "12369",
+      "tx": "affeacdb340d52d1e732536c16c6e0c23ef8568144c7dbce23ded53baf7a3c89",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/affeacdb340d52d1e732536c16c6e0c23ef8568144c7dbce23ded53baf7a3c89",
+      "cpu": 3193574,
+      "fee_stroops": "12370",
       "tx_bytes": 1268
     },
     {
       "id": "6a",
       "name": "add a session key capped at 5 XLM per hour",
       "expect": "ok",
-      "tx": "94ec3efe14a8c81e328e32c46849d8e5b0ef3afa489ee3f67aff96aaa03ccdb1",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/94ec3efe14a8c81e328e32c46849d8e5b0ef3afa489ee3f67aff96aaa03ccdb1",
-      "cpu": 6795687,
+      "tx": "5607b49723a9f048eb14d7402be4354cd4a5242d2c917f255810c5945168c723",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/5607b49723a9f048eb14d7402be4354cd4a5242d2c917f255810c5945168c723",
+      "cpu": 6796155,
       "fee_stroops": "918051",
       "tx_bytes": 6724
     },
@@ -83,16 +83,16 @@
       "name": "session key exceeds its cap",
       "expect": "fail",
       "error": "SessionCapExceeded",
-      "tx": "a577e19c18dafd0a9f1d9b7580f629d5b3ec8ce9a19594798836707e2189ce77",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/a577e19c18dafd0a9f1d9b7580f629d5b3ec8ce9a19594798836707e2189ce77"
+      "tx": "cff74b9d16e96f8962054ec90252b084ab80377e01cbf1079c4e486e232aff99",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/cff74b9d16e96f8962054ec90252b084ab80377e01cbf1079c4e486e232aff99"
     },
     {
       "id": "8",
       "name": "begin migration with Ed25519 + ML-DSA → Hybrid",
       "expect": "ok",
-      "tx": "bca5b217de7b6846998cdeb4b33e1dc0335aa1f6796743b4c431934ac413a196",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/bca5b217de7b6846998cdeb4b33e1dc0335aa1f6796743b4c431934ac413a196",
-      "cpu": 6550779,
+      "tx": "0c3b708e003da96b6952dbb3c67d9c5cc69cec34802bb1c57348b5686a498558",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/0c3b708e003da96b6952dbb3c67d9c5cc69cec34802bb1c57348b5686a498558",
+      "cpu": 6550571,
       "fee_stroops": "27163",
       "tx_bytes": 6076
     },
@@ -101,15 +101,15 @@
       "name": "Hybrid: Ed25519 alone tries to spend",
       "expect": "fail",
       "error": "InsufficientSignature",
-      "tx": "672d5312649fe51a126edd0b8a8fe67345378fb8339b00e05a55eac656ab3c1b",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/672d5312649fe51a126edd0b8a8fe67345378fb8339b00e05a55eac656ab3c1b"
+      "tx": "7094f6d02d6ce6dbe7964ab9cd308fb31685664173ed40f8739a5617841cd28d",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/7094f6d02d6ce6dbe7964ab9cd308fb31685664173ed40f8739a5617841cd28d"
     },
     {
       "id": "9b",
       "name": "Hybrid: Ed25519 + ML-DSA spend",
       "expect": "ok",
-      "tx": "4e93e6d0fb8ad0fece8d0e34ebaee6d11f5d248bbcdd99a806f23ad8a2168300",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/4e93e6d0fb8ad0fece8d0e34ebaee6d11f5d248bbcdd99a806f23ad8a2168300",
+      "tx": "54c61e8b3d4ce42c53c660806092094e3f126fa47993a7172e64c1fa8e95479e",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/54c61e8b3d4ce42c53c660806092094e3f126fa47993a7172e64c1fa8e95479e",
       "cpu": 4910058,
       "fee_stroops": "22492",
       "tx_bytes": 6336
@@ -118,9 +118,9 @@
       "id": "10",
       "name": "finalize → PostQuantum, Ed25519 key deleted on chain",
       "expect": "ok",
-      "tx": "ef063dbcd07059884cbbda41832c95a8ca496711c7355d7d958095c965f6d1e9",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/ef063dbcd07059884cbbda41832c95a8ca496711c7355d7d958095c965f6d1e9",
-      "cpu": 6541456,
+      "tx": "5308a260df4ae7d9dc12be73a792416ddb98157e553356f9d403d26f1f662ec9",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/5308a260df4ae7d9dc12be73a792416ddb98157e553356f9d403d26f1f662ec9",
+      "cpu": 6541248,
       "fee_stroops": "20408",
       "tx_bytes": 6084
     },
@@ -129,23 +129,23 @@
       "name": "the old Ed25519 key signs a fresh transfer",
       "expect": "fail",
       "error": "NoClassicalKey",
-      "tx": "6a5d0c2b883e0d5e5298bb159ab35cd06765004265097661f1831578b290c959",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/6a5d0c2b883e0d5e5298bb159ab35cd06765004265097661f1831578b290c959"
+      "tx": "461efd3b882aa9ab73205cfb6654fb62e1d39525905df0cf4c36fb90dfe6d828",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/461efd3b882aa9ab73205cfb6654fb62e1d39525905df0cf4c36fb90dfe6d828"
     },
     {
       "id": "12",
       "name": "replay of that exact signed authorization",
       "expect": "fail",
       "error": "NonceUsed",
-      "tx": "ea3fae346c6c6dcfd47c0cad315499f8cd245b8394a33841b2060a9fd0084f5e",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/ea3fae346c6c6dcfd47c0cad315499f8cd245b8394a33841b2060a9fd0084f5e"
+      "tx": "f9d6ac0dce59a47924b3bc440170475fba6681960a8d6d1cf73ec8c2c5e40500",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/f9d6ac0dce59a47924b3bc440170475fba6681960a8d6d1cf73ec8c2c5e40500"
     },
     {
       "id": "12a",
       "name": "PostQuantum: ML-DSA-65 spends 1 XLM",
       "expect": "ok",
-      "tx": "348f8858cb333ec2798bf1222713bb13a81c310e6f341a7917eaa23d49ceb8d8",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/348f8858cb333ec2798bf1222713bb13a81c310e6f341a7917eaa23d49ceb8d8",
+      "tx": "41d464b6a6aa51d6e5a0d7fa58c7aa661721ab0c983fe40283146dc8d752b370",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/41d464b6a6aa51d6e5a0d7fa58c7aa661721ab0c983fe40283146dc8d752b370",
       "cpu": 4096892,
       "fee_stroops": "22082",
       "tx_bytes": 6260
@@ -155,16 +155,16 @@
       "name": "a genuine signature that was never used, after it expired",
       "expect": "fail",
       "error": "AuthorizationExpired",
-      "tx": "f40431a0b63a85137d760b8fca514106494e00883d51902904a338b86e918454",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/f40431a0b63a85137d760b8fca514106494e00883d51902904a338b86e918454"
+      "tx": "dff3d788d8ed66ff49cf08f9feb39f7532b75c1f6fd941e7ee9eadff9cad313b",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/dff3d788d8ed66ff49cf08f9feb39f7532b75c1f6fd941e7ee9eadff9cad313b"
     },
     {
       "id": "13a",
       "name": "2 of 2 post-quantum guardians start a recovery",
       "expect": "ok",
-      "tx": "a1fd9cfb33ec8cff8196a28f2d774b661ad5f0dd21ebddf16c1dce020376d73c",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/a1fd9cfb33ec8cff8196a28f2d774b661ad5f0dd21ebddf16c1dce020376d73c",
-      "cpu": 13844569,
+      "tx": "5f4a010914f33a987775b3891bad28bd566d9aa04425d421768509c40237c663",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/5f4a010914f33a987775b3891bad28bd566d9aa04425d421768509c40237c663",
+      "cpu": 13846285,
       "fee_stroops": "702917",
       "tx_bytes": 28196
     },
@@ -172,9 +172,9 @@
       "id": "13b",
       "name": "the owner vetoes it",
       "expect": "ok",
-      "tx": "aeac74bb6afd948b23171a2ab05b5687d93cf0ac50c2fe958eb1322378c2f80a",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/aeac74bb6afd948b23171a2ab05b5687d93cf0ac50c2fe958eb1322378c2f80a",
-      "cpu": 6614033,
+      "tx": "7507fb7f67451907f0024e47d82423bcbb04d1a395b8d889f32d9209f5dffd9c",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/7507fb7f67451907f0024e47d82423bcbb04d1a395b8d889f32d9209f5dffd9c",
+      "cpu": 6613461,
       "fee_stroops": "21893",
       "tx_bytes": 6148
     },
@@ -182,9 +182,9 @@
       "id": "14",
       "name": "anyone executes it after the delay",
       "expect": "ok",
-      "tx": "00396880c53c0fe5bb684b0d41364c2db12ad7cd542f288a0b7a175167492e38",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/00396880c53c0fe5bb684b0d41364c2db12ad7cd542f288a0b7a175167492e38",
-      "cpu": 2040944,
+      "tx": "f52dd7a163b035d12a38f908ff5945d7bdfd04ab07bf323ea57c778594134be9",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/f52dd7a163b035d12a38f908ff5945d7bdfd04ab07bf323ea57c778594134be9",
+      "cpu": 2040684,
       "fee_stroops": "6000",
       "tx_bytes": 556
     },
@@ -192,9 +192,9 @@
       "id": "14a",
       "name": "guardians start a second recovery",
       "expect": "ok",
-      "tx": "a3ee7ba386c4aaee80b758569e4bfd905e6cd14c879edcc0b7d1b217e6563cad",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/a3ee7ba386c4aaee80b758569e4bfd905e6cd14c879edcc0b7d1b217e6563cad",
-      "cpu": 13844569,
+      "tx": "e0e62bd27ce0336fb4f64ae16ffd37b404574fec4f7554002dbd28b49a85e989",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/e0e62bd27ce0336fb4f64ae16ffd37b404574fec4f7554002dbd28b49a85e989",
+      "cpu": 13846285,
       "fee_stroops": "702917",
       "tx_bytes": 28196
     },
@@ -203,25 +203,25 @@
       "name": "executing before the delay has passed",
       "expect": "fail",
       "error": "RecoveryNotReady",
-      "tx": "e625137f030a4ea35d8a67ebeddf281f4d3e7e0ee512827493c34f32bbf98557",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/e625137f030a4ea35d8a67ebeddf281f4d3e7e0ee512827493c34f32bbf98557"
+      "tx": "668a30d1a92fe901e21c87bcae6fb5375a0cb05a4221700ddf4953c3d4be2e64",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/668a30d1a92fe901e21c87bcae6fb5375a0cb05a4221700ddf4953c3d4be2e64"
     },
     {
       "id": "14c",
       "name": "the recovered key spends",
       "expect": "ok",
-      "tx": "d05e7feb1fa2d086aaaad482b3857b21d83ba11900b6385307ecedec22bd30c0",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/d05e7feb1fa2d086aaaad482b3857b21d83ba11900b6385307ecedec22bd30c0",
-      "cpu": 4088725,
-      "fee_stroops": "22079",
+      "tx": "16cdbc9d33c1d989b918061bf1ed8156698df9ae038cfd9b03165bef4b5b0a68",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/16cdbc9d33c1d989b918061bf1ed8156698df9ae038cfd9b03165bef4b5b0a68",
+      "cpu": 4084669,
+      "fee_stroops": "22078",
       "tx_bytes": 6260
     },
     {
       "id": "15",
       "name": "sync_canaries (permissionless) → LOCKDOWN",
       "expect": "ok",
-      "tx": "f18a608e2b929d4ecd38f76ee468707de51ae6d127b78351a90c0b5bdf01edd5",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/f18a608e2b929d4ecd38f76ee468707de51ae6d127b78351a90c0b5bdf01edd5",
+      "tx": "3a964c9ec10e438659c4e06db3607dd5ab499cbbf4e4d58df0bfd5fe4a9ee646",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/3a964c9ec10e438659c4e06db3607dd5ab499cbbf4e4d58df0bfd5fe4a9ee646",
       "cpu": 2471209,
       "fee_stroops": "91405",
       "tx_bytes": 532
@@ -230,8 +230,8 @@
       "id": "15a",
       "name": "Armed: Ed25519 works while the canary is alive",
       "expect": "ok",
-      "tx": "5973dcd6ac88698fc122082f2e298005e1dee408b27c73258024623068f5e19c",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/5973dcd6ac88698fc122082f2e298005e1dee408b27c73258024623068f5e19c",
+      "tx": "25e8dcb97b35327ffec554bf953063b982e5df7edd9f6594619d7c06691fa709",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/25e8dcb97b35327ffec554bf953063b982e5df7edd9f6594619d7c06691fa709",
       "cpu": 3649130,
       "fee_stroops": "13085",
       "tx_bytes": 1204
@@ -240,8 +240,8 @@
       "id": "15b",
       "name": "SIMULATION canary trips and pays its bounty",
       "expect": "ok",
-      "tx": "e9e0357c5ad74d9209c4ab1adfddee1b82896cbc792ee53de7ef1fd859e976eb",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/e9e0357c5ad74d9209c4ab1adfddee1b82896cbc792ee53de7ef1fd859e976eb",
+      "tx": "30706b84242a5f60e73658013df297b8fe97384d940feb58363237bcdfb8ed3d",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/30706b84242a5f60e73658013df297b8fe97384d940feb58363237bcdfb8ed3d",
       "cpu": 1714872,
       "fee_stroops": "95443",
       "tx_bytes": 656
@@ -251,15 +251,15 @@
       "name": "Ed25519 spend after lockdown",
       "expect": "fail",
       "error": "LockedDown",
-      "tx": "9e5e1b8aa8abebf3723b2f0ee8ee95485232dedde6b05ef8d4767a1fe0fc1456",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/9e5e1b8aa8abebf3723b2f0ee8ee95485232dedde6b05ef8d4767a1fe0fc1456"
+      "tx": "1c1d0e61e2ccc1d84024eae507538c8cd80205b7e53650b7323093b8fd81344b",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/1c1d0e61e2ccc1d84024eae507538c8cd80205b7e53650b7323093b8fd81344b"
     },
     {
       "id": "16b",
       "name": "ML-DSA still controls the account",
       "expect": "ok",
-      "tx": "83adbd1aa2192c7b7e91296b39da0b71fba877d14f37a02902d2c98dbe351f6f",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/83adbd1aa2192c7b7e91296b39da0b71fba877d14f37a02902d2c98dbe351f6f",
+      "tx": "709b67d79308aeab4d32f12dcc67aa616f65f6bb8548ac694e72884d2e3d708c",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/709b67d79308aeab4d32f12dcc67aa616f65f6bb8548ac694e72884d2e3d708c",
       "cpu": 4112647,
       "fee_stroops": "22086",
       "tx_bytes": 6260
@@ -269,23 +269,23 @@
       "name": "front-runner submits a copied canary signature",
       "expect": "fail",
       "error": "InvalidSignature",
-      "tx": "10bc55247ab4bddf8ee5f9a8aca25d8653fea7bdda7a1ec8a2c16ab88929d8ed",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/10bc55247ab4bddf8ee5f9a8aca25d8653fea7bdda7a1ec8a2c16ab88929d8ed"
+      "tx": "790aeb845970f2fc6e6f080bd46fbdae141aea0504a99952372a396247ddb2a7",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/790aeb845970f2fc6e6f080bd46fbdae141aea0504a99952372a396247ddb2a7"
     },
     {
       "id": "18",
       "name": "the same sheet is used a second time",
       "expect": "fail",
       "error": "BreakGlassInvalid",
-      "tx": "9266b334bd18f5f1b2a0200c8d34b389ad164449e7d5494f16bb11c20620b600",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/9266b334bd18f5f1b2a0200c8d34b389ad164449e7d5494f16bb11c20620b600"
+      "tx": "c33d37c2724b3476e31db384854c922c8a4bb9eb9bfb51458d2c87bb8e5b303e",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/c33d37c2724b3476e31db384854c922c8a4bb9eb9bfb51458d2c87bb8e5b303e"
     },
     {
       "id": "18a",
       "name": "break-glass: WOTS signature installs a new PQ key and sheet",
       "expect": "ok",
-      "tx": "bb52ed58f5e75801442812354ae066cd1b365da15d933920c2c80ed58b48088d",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/bb52ed58f5e75801442812354ae066cd1b365da15d933920c2c80ed58b48088d",
+      "tx": "f56f829b993a793e55c966dba17ab74d617f03604ea427eb404a482d2511c92e",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/f56f829b993a793e55c966dba17ab74d617f03604ea427eb404a482d2511c92e",
       "cpu": 13475188,
       "fee_stroops": "56405",
       "tx_bytes": 13992
@@ -295,35 +295,35 @@
       "name": "OpenZeppelin account: Ed25519 spends after the trip",
       "expect": "fail",
       "error": "PostQuantumRequired",
-      "tx": "682189fa38922df125d8674fb21778993feaacf36b17d638edd52638ba1d9671",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/682189fa38922df125d8674fb21778993feaacf36b17d638edd52638ba1d9671"
+      "tx": "fde5f35bc51e6e2c61ee1f0cc94c1974fce9346a45e462fdf0ff687677e445f4",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/fde5f35bc51e6e2c61ee1f0cc94c1974fce9346a45e462fdf0ff687677e445f4"
     },
     {
       "id": "19a",
       "name": "deploy a stock OpenZeppelin account with Ed25519, ML-DSA and the canary policy",
       "expect": "ok",
-      "tx": "8ca5faf1b68ecdb3f6562bef07e0c712f0f376d6d5e90aab861738601437a9ef",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/8ca5faf1b68ecdb3f6562bef07e0c712f0f376d6d5e90aab861738601437a9ef",
-      "cpu": 5047721,
-      "fee_stroops": "896523",
+      "tx": "93d49c93069b11b748aacafed2b08cf1717d7d60b0513ffd02168d5dc15fdf2b",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/93d49c93069b11b748aacafed2b08cf1717d7d60b0513ffd02168d5dc15fdf2b",
+      "cpu": 5046059,
+      "fee_stroops": "896522",
       "tx_bytes": 2912
     },
     {
       "id": "19b",
       "name": "OpenZeppelin account: Ed25519 spends while the canaries are alive",
       "expect": "ok",
-      "tx": "89d8aa7e33a15ad05f2a02441a3ecdcef0ae66882aa625d0dc2ed03d4c61e687",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/89d8aa7e33a15ad05f2a02441a3ecdcef0ae66882aa625d0dc2ed03d4c61e687",
-      "cpu": 4839814,
-      "fee_stroops": "337533",
+      "tx": "d74b0bf0742e3495b87f70352581fb5b267f801f0ca05c7b11c90d96ab1ddf23",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/d74b0bf0742e3495b87f70352581fb5b267f801f0ca05c7b11c90d96ab1ddf23",
+      "cpu": 4848799,
+      "fee_stroops": "337536",
       "tx_bytes": 1992
     },
     {
       "id": "19c",
       "name": "SIMULATION canary on P-256 trips",
       "expect": "ok",
-      "tx": "84a454ec285d7af7af711473bd4b24deb9c63efb3256cbaab181e8438a3a46ad",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/84a454ec285d7af7af711473bd4b24deb9c63efb3256cbaab181e8438a3a46ad",
+      "tx": "c858f505ca2ac86ecc7133dea702646e115185b94e6aaa22be39956e803480d1",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/c858f505ca2ac86ecc7133dea702646e115185b94e6aaa22be39956e803480d1",
       "cpu": 3898098,
       "fee_stroops": "91717",
       "tx_bytes": 616
@@ -332,46 +332,47 @@
       "id": "20",
       "name": "OpenZeppelin account: ML-DSA still spends",
       "expect": "ok",
-      "tx": "fd86a25c89affafef513966c1679340007b8adcfa076126da6a637e867f8d667",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/fd86a25c89affafef513966c1679340007b8adcfa076126da6a637e867f8d667",
-      "cpu": 7070411,
-      "fee_stroops": "25005",
+      "tx": "67b4899b02535a6bec8d02111ec88814e2c17904a315ded26f2177fec93ff233",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/67b4899b02535a6bec8d02111ec88814e2c17904a315ded26f2177fec93ff233",
+      "cpu": 7078578,
+      "fee_stroops": "25007",
       "tx_bytes": 7192
     }
   ],
   "v2": {
-    "generated_at": "2026-12-26T07:37:06.186Z",
+    "generated_at": "2026-12-26T09:15:35.782Z",
     "contracts": {
-      "factory": "CAPT3EAZAFGVEK5NSKEHAVGHYVYZEXVUP6D7TO2JS52LOJAJR7ZYRGB2",
-      "incidents": "CD5DJSTMCNGDNY4IYOYE2RZK4Y2HW2YUXYZTD4EAIHPHOLBPGWJFIFGJ",
-      "lifeboat": "CDCECNF2PKITIXLV5YBOPKO2SCV3F3UIC7JQJC37XEJIB6GXKVDMIXEQ",
-      "release_registry_DRILL": "CCN3MJXOWI52YJLSFMTHOSPFWF4D7BCL4KDR7VGHPMV4VPBAK2ZOIMH6",
-      "example_vault": "CA3UWYKLZRVGL5XABWLGMTMQ5OS23CYPTDIL2FB5R3XLPL7APROVXZR7",
-      "example_haven": "CCG65MMLKHHPV5AFXPXJE46NX2JK5A5WN7IC43Q2O4NO6GKFEXYTJBCS",
-      "example_two_keys": "CCOI4CP7VHGWOZFQG3E2KFWIVZINBLDAVFS3TD53ROT7D4GE64Y4GMHH",
-      "follower_A": "CAGY42Q2NX65YYLGTLHJRDD4P2J6PH44QPIS56TZKAYNZF2HV5PA3CCX",
-      "follower_B_strict": "CBWLFFSJJP4VVGXJQJETYFMNSBTVXBSITQU45AG375SU5M3X43QAFVOM",
-      "pinned_C": "CB4R6LVS7EQG6KIU27LD5JZ7RNYED2B2CKSXW52B26TLISLMYCCN262L"
+      "factory": "CC4PA4J6PX6C6LDCN4G4DTVP2UNCQFXCUVPUISKPBS5CNGNCQ5PFSASZ",
+      "incidents": "CATICKOE5HXT2YSEVYU4Z74QGQLKMKK5FNXY4CPQGEEBUSH3UIPFSCMR",
+      "lifeboat": "CC7DYSU5RDR4TXQ6EC6NZZPXLB5KGT6QVPPV6QHQD45UP5VFMCERVPQS",
+      "factory_2_0_DRILL": "CC7NGS4JLOVAM4MVKTYCLPV3HBICTSF2IJEOYSET7PEQ7DTUVWCIA52N",
+      "example_two_keys": "CCADN7FWLEVY6OZMFHPE6VLDST3NCYMOBB4ERIFXXOLSEUSW5LJSOMPZ",
+      "example_vault": "CCIYN7TV53DO3FMVI2DUKFSWDKZ327K2VBDR7TKN3AS2CX4PMC46RU74",
+      "example_haven": "CCGPPYOFRLA6UUREZ6LCO5QNPFMD3JYOQEBXY6X3MIA3OGKYM5GCZRLU",
+      "release_registry_DRILL": "CCYM5WK5IVAG473ATAKK5A32VQVUNIRDFWSZREWX5NECZL6356BQKEKK",
+      "follower_A": "CDDEI477KIRNHLJRSJIL7O6PGXTEWN6TT2X757XGURFWMHBMJB4TEU5U",
+      "follower_B_strict": "CCU2UAPYST22CY2MOOQUKF25JYCYU2CCP2LOU32H63QZXWH2E3OSDEEU",
+      "pinned_C": "CAUVU4RS4D4NSDFV3GW5GH3QJJITN5WPJVPVEGRYLN6M4RYKXA7NCVNQ"
     },
     "rows": [
       {
         "id": "35",
         "name": "a hot account and its cold haven are born in one transaction",
         "expect": "ok",
-        "tx": "bb1b2de5e7921b2fffde09ef8448eea4f24b5fef4fb428d28bf793308dc16c88",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/bb1b2de5e7921b2fffde09ef8448eea4f24b5fef4fb428d28bf793308dc16c88",
-        "cpu": 12946620,
-        "fee_stroops": "7171371",
+        "tx": "9021f62449be05222d76a47c896e44208a4252f0ce49f4ea1df0ad274f67afec",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/9021f62449be05222d76a47c896e44208a4252f0ce49f4ea1df0ad274f67afec",
+        "cpu": 13263712,
+        "fee_stroops": "7171467",
         "tx_bytes": 13592
       },
       {
         "id": "35a",
         "name": "the Ed25519 key pays 10 XLM at once, from the instant budget of 100 a day",
         "expect": "ok",
-        "tx": "8e89a3225c50ffcdbe2e5d93dd55dc179d13d5bc4b6cacfe829e996803fbaf8f",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/8e89a3225c50ffcdbe2e5d93dd55dc179d13d5bc4b6cacfe829e996803fbaf8f",
-        "cpu": 3568717,
-        "fee_stroops": "13604",
+        "tx": "4235c0e022b82e7d5ba8a7094cae6fcad8ccef5d95e5ba2b366efa9fbad247c2",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/4235c0e022b82e7d5ba8a7094cae6fcad8ccef5d95e5ba2b366efa9fbad247c2",
+        "cpu": 3832052,
+        "fee_stroops": "13683",
         "tx_bytes": 1240
       },
       {
@@ -379,17 +380,17 @@
         "name": "the thief pays out 101 XLM",
         "expect": "fail",
         "error": "UseQueue",
-        "tx": "68b1d6c15d6637b44188a77f9edb6724e9d5919cda024f9013848ed2d155b339",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/68b1d6c15d6637b44188a77f9edb6724e9d5919cda024f9013848ed2d155b339"
+        "tx": "9b35abdfb503be65298dc4ff42ee263fae85535889f323663c01db7a7246b3c1",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/9b35abdfb503be65298dc4ff42ee263fae85535889f323663c01db7a7246b3c1"
       },
       {
         "id": "37",
         "name": "the thief queues 600 XLM instead, for everyone to see",
         "expect": "ok",
-        "tx": "8f85ef87fb157a38774cbabdcda188d0620c9de8e1f0ac0f59cf8ad7886a1173",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/8f85ef87fb157a38774cbabdcda188d0620c9de8e1f0ac0f59cf8ad7886a1173",
-        "cpu": 4551344,
-        "fee_stroops": "879967",
+        "tx": "a17f1d2781981658e926e5e152c7f6782e6ec3184c291f3e3d3494b4f0db552e",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/a17f1d2781981658e926e5e152c7f6782e6ec3184c291f3e3d3494b4f0db552e",
+        "cpu": 4932493,
+        "fee_stroops": "880081",
         "tx_bytes": 1352
       },
       {
@@ -397,91 +398,91 @@
         "name": "the thief executes it before the delay is over",
         "expect": "fail",
         "error": "QueueNotReady",
-        "tx": "7f5d60a2642803ce551f7f78f0f3a250b765947317b5b3d1f0759ef47f43475d",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/7f5d60a2642803ce551f7f78f0f3a250b765947317b5b3d1f0759ef47f43475d"
+        "tx": "1f8e73c204bdc815a1cbc9dc74733c46f007465ace9a3524a9b493b858480b49",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/1f8e73c204bdc815a1cbc9dc74733c46f007465ace9a3524a9b493b858480b49"
       },
       {
         "id": "39",
         "name": "the owner calls it off with ML-DSA",
         "expect": "ok",
-        "tx": "4e57e6d24babebdf7591c4310b6dc10ccc0fed229a6c792c5a010066685afbbb",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/4e57e6d24babebdf7591c4310b6dc10ccc0fed229a6c792c5a010066685afbbb",
-        "cpu": 6768129,
-        "fee_stroops": "185363",
-        "tx_bytes": 6292
+        "tx": "a6e1b437761f3505a2648208dfce4139f1093a9cae068c3ebfa777d49630b0ab",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/a6e1b437761f3505a2648208dfce4139f1093a9cae068c3ebfa777d49630b0ab",
+        "cpu": 7172860,
+        "fee_stroops": "186909",
+        "tx_bytes": 6372
       },
       {
         "id": "39a",
         "name": "the thief executes it all the same",
         "expect": "fail",
         "error": "NotFound",
-        "tx": "4269750898bacd6b15ed1aecfeac86f91fefcf1d04861c8b909dd6240fc78943",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/4269750898bacd6b15ed1aecfeac86f91fefcf1d04861c8b909dd6240fc78943"
+        "tx": "b9765bb131db139865d861e5a73384ef5050914260b3dd1a428d43e510d4e3fb",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/b9765bb131db139865d861e5a73384ef5050914260b3dd1a428d43e510d4e3fb"
       },
       {
         "id": "40",
         "name": "the thief calls off the owner's payment",
         "expect": "fail",
         "error": "TierTooLow",
-        "tx": "9fe100c744dd2a5b1d5694010e057c3b7c03fde7a85b4d2525948efa3872adf4",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/9fe100c744dd2a5b1d5694010e057c3b7c03fde7a85b4d2525948efa3872adf4"
+        "tx": "6b7385c4046af439fc962590683799a4bd674687f627132e7924a2a710dc2a4f",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/6b7385c4046af439fc962590683799a4bd674687f627132e7924a2a710dc2a4f"
       },
       {
         "id": "40a",
         "name": "the owner queues 200 XLM",
         "expect": "ok",
-        "tx": "072a2cf6aed59c31ff62725f64981b062275e5fd6d5df5c81b2cfd3a97ff6267",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/072a2cf6aed59c31ff62725f64981b062275e5fd6d5df5c81b2cfd3a97ff6267",
-        "cpu": 5742839,
-        "fee_stroops": "730159",
+        "tx": "792fdc07d5672dbf5a18d08de47c638b114027999e9dd06e7ded51a91ab022ba",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/792fdc07d5672dbf5a18d08de47c638b114027999e9dd06e7ded51a91ab022ba",
+        "cpu": 6131233,
+        "fee_stroops": "730276",
         "tx_bytes": 6448
       },
       {
         "id": "40b",
         "name": "after the delay anyone can execute the owner's payment",
         "expect": "ok",
-        "tx": "99005c50353913704af43964178085979686738c17a4614dc09601ea993190f0",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/99005c50353913704af43964178085979686738c17a4614dc09601ea993190f0",
-        "cpu": 1465082,
-        "fee_stroops": "8046",
-        "tx_bytes": 636
+        "tx": "b189fe59111656fef153f27948751727114f96489abb1ca98d4ed0eccf040007",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/b189fe59111656fef153f27948751727114f96489abb1ca98d4ed0eccf040007",
+        "cpu": 1747167,
+        "fee_stroops": "9800",
+        "tx_bytes": 828
       },
       {
         "id": "41",
         "name": "the thief makes themself the haven",
         "expect": "fail",
         "error": "InsufficientSignature",
-        "tx": "463523cf334cc1ad8a0ac34fa791796e62c8996df0fa6e52ed39ceb69e3db2d8",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/463523cf334cc1ad8a0ac34fa791796e62c8996df0fa6e52ed39ceb69e3db2d8"
+        "tx": "24923015b06d2033a3bcff15e65ea5ff1aa07cba0a8fc1b1473b0bb138e64f34",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/24923015b06d2033a3bcff15e65ea5ff1aa07cba0a8fc1b1473b0bb138e64f34"
       },
       {
         "id": "42",
         "name": "two guardians call it off",
         "expect": "ok",
-        "tx": "834d29b9b051e5ab6ef12d69e21ac06318a6ecb2e283f587ba0f5fed0540532b",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/834d29b9b051e5ab6ef12d69e21ac06318a6ecb2e283f587ba0f5fed0540532b",
-        "cpu": 4723934,
-        "fee_stroops": "19015",
-        "tx_bytes": 2316
+        "tx": "4ca08decdb298c4f23c78c2f2796e9f9ce13afb1312452ea7dd66ea43d10ebde",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/4ca08decdb298c4f23c78c2f2796e9f9ce13afb1312452ea7dd66ea43d10ebde",
+        "cpu": 4965877,
+        "fee_stroops": "20510",
+        "tx_bytes": 2396
       },
       {
         "id": "42a",
         "name": "a thief with BOTH keys proposes it: it has to wait 14 days",
         "expect": "ok",
-        "tx": "b0dcd222b00942fb502e16a94f5ad8b3c591d9ddda8a340618d07e91729b1667",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/b0dcd222b00942fb502e16a94f5ad8b3c591d9ddda8a340618d07e91729b1667",
-        "cpu": 7491568,
-        "fee_stroops": "517079",
+        "tx": "7235ed42ac52dfe13db8d0b20ca1029cd1682e5ea7bc744fbe1931257d74feb5",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/7235ed42ac52dfe13db8d0b20ca1029cd1682e5ea7bc744fbe1931257d74feb5",
+        "cpu": 7871841,
+        "fee_stroops": "517193",
         "tx_bytes": 6416
       },
       {
         "id": "43",
         "name": "the helper moves everything to the haven, the only place it can",
         "expect": "ok",
-        "tx": "2661e5ac98e4a18f1ad22a4cfe9e9563956b1f2ec55c40f4a302c34c5012879a",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/2661e5ac98e4a18f1ad22a4cfe9e9563956b1f2ec55c40f4a302c34c5012879a",
-        "cpu": 3559559,
-        "fee_stroops": "108659",
+        "tx": "ada39a151c1e14c72b29fad8c88d329544df9370d39edc7f9287fa2ddfea0ea1",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/ada39a151c1e14c72b29fad8c88d329544df9370d39edc7f9287fa2ddfea0ea1",
+        "cpu": 3649712,
+        "fee_stroops": "108686",
         "tx_bytes": 1404
       },
       {
@@ -489,17 +490,17 @@
         "name": "a phished ML-DSA signature that was still valid",
         "expect": "fail",
         "error": "StaleEpoch",
-        "tx": "e41d8dfad7b1486f6c3171a4af0f06d3219d532859179102a7665439b71554ec",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/e41d8dfad7b1486f6c3171a4af0f06d3219d532859179102a7665439b71554ec"
+        "tx": "8f59f2051292d9435c72cba88fc07072710bfc606a8ce9dc9f61bef0799d36f6",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/8f59f2051292d9435c72cba88fc07072710bfc606a8ce9dc9f61bef0799d36f6"
       },
       {
         "id": "44a",
         "name": "the owner voids every signature made so far",
         "expect": "ok",
-        "tx": "6f684d2d9cbc30cf641ffb57270f3501b9a1dbf70e0833dd3a578f7f8e78132d",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/6f684d2d9cbc30cf641ffb57270f3501b9a1dbf70e0833dd3a578f7f8e78132d",
-        "cpu": 6445836,
-        "fee_stroops": "21045",
+        "tx": "5699eb2f22ca462202fbd14a250b0b0b0dc87ff30eb83abc6d437d1c26efb3cf",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/5699eb2f22ca462202fbd14a250b0b0b0dc87ff30eb83abc6d437d1c26efb3cf",
+        "cpu": 6751682,
+        "fee_stroops": "21137",
         "tx_bytes": 6132
       },
       {
@@ -507,80 +508,80 @@
         "name": "a wallet is tricked into signing for a whole day",
         "expect": "fail",
         "error": "ValidityTooLong",
-        "tx": "d428e12601ba4e5df91e30be26a9d3373b97e6c18bf06135033d67a5ad9a0bc4",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/d428e12601ba4e5df91e30be26a9d3373b97e6c18bf06135033d67a5ad9a0bc4"
+        "tx": "20ec539556cd65ef5af0fb8c9227063d027a879a86afca4ea8d46169e4509581",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/20ec539556cd65ef5af0fb8c9227063d027a879a86afca4ea8d46169e4509581"
       },
       {
         "id": "45a",
         "name": "a genuine ML-DSA signature, seconds after it expired",
         "expect": "fail",
         "error": "SignatureExpired",
-        "tx": "255f243212ba1aacfe33e0ccb6eec3eee790cc2240eb66d51fba1da188910fcf",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/255f243212ba1aacfe33e0ccb6eec3eee790cc2240eb66d51fba1da188910fcf"
+        "tx": "f0e3091f9e83f77345b4d6042fd0efde805f442f7c4ff39fe9a7900c8bb43444",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/f0e3091f9e83f77345b4d6042fd0efde805f442f7c4ff39fe9a7900c8bb43444"
       },
       {
         "id": "46",
         "name": "the helper tries to pay itself",
         "expect": "fail",
         "error": "InvalidSignature",
-        "tx": "6b6392f9c659da887300868b9be952fb98b79dd1cddd9a7ebff387670786e19f",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/6b6392f9c659da887300868b9be952fb98b79dd1cddd9a7ebff387670786e19f"
+        "tx": "ea06c7ae10cc3d33bc3ab3fab74bbe073eacf97679c0cf730df13c25f773287d",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/ea06c7ae10cc3d33bc3ab3fab74bbe073eacf97679c0cf730df13c25f773287d"
       },
       {
         "id": "47",
         "name": "the thief pays from a frozen account",
         "expect": "fail",
         "error": "Frozen",
-        "tx": "0b9f600ebdc67567b379cf34e9a6bc816edc43e08cc05e95a42911c2a86f96c5",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/0b9f600ebdc67567b379cf34e9a6bc816edc43e08cc05e95a42911c2a86f96c5"
+        "tx": "82f8cf870342d51b060d6024269874034b6f4264f055d31f2af47508afbb2a19",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/82f8cf870342d51b060d6024269874034b6f4264f055d31f2af47508afbb2a19"
       },
       {
         "id": "47a",
         "name": "one guardian freezes the account",
         "expect": "ok",
-        "tx": "442a15a6eeed21f887b358dbe723a7778249e5ba0831ac4b7f9eef7ce6a6900e",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/442a15a6eeed21f887b358dbe723a7778249e5ba0831ac4b7f9eef7ce6a6900e",
-        "cpu": 3473900,
-        "fee_stroops": "333326",
+        "tx": "16facfe50318f666f4ed21177f64277c369ad03d02e7f3a3c49792b9e49fbdc7",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/16facfe50318f666f4ed21177f64277c369ad03d02e7f3a3c49792b9e49fbdc7",
+        "cpu": 3615238,
+        "fee_stroops": "333368",
         "tx_bytes": 1324
       },
       {
         "id": "48",
         "name": "the freeze ends by itself, and the owner pays",
         "expect": "ok",
-        "tx": "60e2eeac8623a491fd205c62192432799a5358f63cf234882a6d3fad58b8151b",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/60e2eeac8623a491fd205c62192432799a5358f63cf234882a6d3fad58b8151b",
-        "cpu": 4717037,
-        "fee_stroops": "25074",
+        "tx": "8333013b8a126495fc381b374ef30bc1386eaa31d7d081ea1a2f64d09d935f57",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/8333013b8a126495fc381b374ef30bc1386eaa31d7d081ea1a2f64d09d935f57",
+        "cpu": 4981432,
+        "fee_stroops": "25153",
         "tx_bytes": 6344
       },
       {
         "id": "49",
-        "name": "2.1.0 goes live: the followers A and B switch in one ledger, pinned C doesn't",
+        "name": "3.0.0 goes live: the followers A and B switch in one ledger, pinned C doesn't",
         "expect": "ok",
-        "tx": "70e5e87082d3a494ea53e6c0c068da47d4cdcf5a2ab7cf9fae62192636b1701d",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/70e5e87082d3a494ea53e6c0c068da47d4cdcf5a2ab7cf9fae62192636b1701d",
-        "cpu": 1214038,
-        "fee_stroops": "67464",
+        "tx": "e73d48ac61b495c49af71c11dee09dfbcfc70b0febbf1e43113740cdf2deccaa",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/e73d48ac61b495c49af71c11dee09dfbcfc70b0febbf1e43113740cdf2deccaa",
+        "cpu": 1222566,
+        "fee_stroops": "67466",
         "tx_bytes": 628
       },
       {
         "id": "49a",
         "name": "a release registry whose council is three post-quantum accounts",
         "expect": "ok",
-        "tx": "ce9a45c0038ebbcc1e86a76857cb707d16910da79d9c5c454ec4cd5742bfecee",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/ce9a45c0038ebbcc1e86a76857cb707d16910da79d9c5c454ec4cd5742bfecee",
-        "cpu": 4441974,
-        "fee_stroops": "2074204",
+        "tx": "04a3800a8422f91ce3d9c08ee16620582ae61aa3897c9d89024e3b26dfd4d974",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/04a3800a8422f91ce3d9c08ee16620582ae61aa3897c9d89024e3b26dfd4d974",
+        "cpu": 4443943,
+        "fee_stroops": "2074205",
         "tx_bytes": 1488
       },
       {
         "id": "49b",
-        "name": "release 2.1.0 is audited, soaked on the canary ring, and scheduled with 14 days' notice",
+        "name": "release 3.0.0 is audited, soaked on the canary ring, and scheduled with 14 days' notice",
         "expect": "ok",
-        "tx": "84a42e8c935f535e95278529eeb83ed26bbd6429f9b630c1343551cb793fba6e",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/84a42e8c935f535e95278529eeb83ed26bbd6429f9b630c1343551cb793fba6e",
-        "cpu": 1296530,
+        "tx": "c5b1693d04c4cddac74cd54550c1f31c5dc27525ca6c68b0a59c5c4518658144",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/c5b1693d04c4cddac74cd54550c1f31c5dc27525ca6c68b0a59c5c4518658144",
+        "cpu": 1295996,
         "fee_stroops": "13546",
         "tx_bytes": 876
       },
@@ -588,30 +589,30 @@
         "id": "50",
         "name": "anyone has the strict account B pin itself in time",
         "expect": "ok",
-        "tx": "761f951e5f4cbc2a2e28f24565b97e985384f7ebe8e402065d12338a4f5bc131",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/761f951e5f4cbc2a2e28f24565b97e985384f7ebe8e402065d12338a4f5bc131",
-        "cpu": 2882918,
-        "fee_stroops": "6452",
+        "tx": "9450c133d4a166c94a7812e84dd89722250b0b5c0221945ee589ca3527d787d6",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/9450c133d4a166c94a7812e84dd89722250b0b5c0221945ee589ca3527d787d6",
+        "cpu": 2967647,
+        "fee_stroops": "6478",
         "tx_bytes": 808
       },
       {
         "id": "50a",
-        "name": "a hacked council schedules 2.2.0, which drops the instant budget. No auditor approved it",
+        "name": "a hacked council schedules 3.1.0, which drops the instant budget. No auditor approved it",
         "expect": "ok",
-        "tx": "e5ab98290c1652304217ac9f15d7b493e7e5167f9785249aca1958656f152989",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/e5ab98290c1652304217ac9f15d7b493e7e5167f9785249aca1958656f152989",
-        "cpu": 1308785,
+        "tx": "f4d3e465587620e63e52670fea41ef0bda15eacf050b34430d34891e528cd7c2",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/f4d3e465587620e63e52670fea41ef0bda15eacf050b34430d34891e528cd7c2",
+        "cpu": 1308230,
         "fee_stroops": "13587",
         "tx_bytes": 876
       },
       {
         "id": "50b",
-        "name": "2.2.0 goes live: only A runs it",
+        "name": "3.1.0 goes live: only A runs it",
         "expect": "ok",
-        "tx": "db2b3aec4ab12fffa0ad4a926785fe6eefe36ba5e8accf08ef2a695599bb9007",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/db2b3aec4ab12fffa0ad4a926785fe6eefe36ba5e8accf08ef2a695599bb9007",
-        "cpu": 1497946,
-        "fee_stroops": "9332",
+        "tx": "ea8ece8a8e8749681d41e55e31be929a845cb5a79a777b1d9771db74c35475c9",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/ea8ece8a8e8749681d41e55e31be929a845cb5a79a777b1d9771db74c35475c9",
+        "cpu": 1507067,
+        "fee_stroops": "9335",
         "tx_bytes": 708
       },
       {
@@ -619,17 +620,17 @@
         "name": "the same on A, whose owner accepts any release",
         "expect": "fail",
         "error": "PolicyNotViolated",
-        "tx": "a6afcb7fe46b5f42dbb3be6d9562b20c3f3cddebadd18c0329518d7ee401992f",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/a6afcb7fe46b5f42dbb3be6d9562b20c3f3cddebadd18c0329518d7ee401992f"
+        "tx": "d1b521e382ae1d8cda5769c3c7aa369d6576f93266efb92cb750ceeb105236d5",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/d1b521e382ae1d8cda5769c3c7aa369d6576f93266efb92cb750ceeb105236d5"
       },
       {
         "id": "52",
-        "name": "two council members roll back: A is on 2.1.0 again, at once",
+        "name": "two council members roll back: A is on 3.0.0 again, at once",
         "expect": "ok",
-        "tx": "a5b01db57f7d41d37d683942a7a1b4e68788c28b1c28b3fa3b38e99ebb423929",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/a5b01db57f7d41d37d683942a7a1b4e68788c28b1c28b3fa3b38e99ebb423929",
-        "cpu": 9544243,
-        "fee_stroops": "40387",
+        "tx": "2d589d17e738dca5d89bd64d8c731c4e6b976a3b6f746aa7e29e50a5898daf6f",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/2d589d17e738dca5d89bd64d8c731c4e6b976a3b6f746aa7e29e50a5898daf6f",
+        "cpu": 9552673,
+        "fee_stroops": "40389",
         "tx_bytes": 12236
       },
       {
@@ -637,16 +638,16 @@
         "name": "B's owner is tricked into moving to it",
         "expect": "fail",
         "error": "ReleaseNotApproved",
-        "tx": "6905b01a21a92e2428495241085f7f0bf6e0184b9d1846e40ebf8180a0e1159d",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/6905b01a21a92e2428495241085f7f0bf6e0184b9d1846e40ebf8180a0e1159d"
+        "tx": "76be3a6e45976e5eafb7ba6313f94cb4b4b5efe39e8a1086035e98e0e7c31401",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/76be3a6e45976e5eafb7ba6313f94cb4b4b5efe39e8a1086035e98e0e7c31401"
       },
       {
         "id": "53a",
         "name": "the full council revokes the evil code for good",
         "expect": "ok",
-        "tx": "eea5edabd5c47bf5a69af375100b8d10e3dea702bfcde1bff15b9ae18212488f",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/eea5edabd5c47bf5a69af375100b8d10e3dea702bfcde1bff15b9ae18212488f",
-        "cpu": 13175592,
+        "tx": "04e7a24664a6a563c301cb4126b1266d27e2e3d6f4e466337748ba2a91de36b9",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/04e7a24664a6a563c301cb4126b1266d27e2e3d6f4e466337748ba2a91de36b9",
+        "cpu": 13175748,
         "fee_stroops": "64356",
         "tx_bytes": 18072
       },
@@ -660,8 +661,8 @@
         "id": "54a",
         "name": "after 60 seconds of silence the plan pays 9997.9983057 XLM to the heir",
         "expect": "ok",
-        "tx": "6965e1f80e968520098f8248e8fc2d2f010f475abd9f5c4e0fdb14ce8131a1df",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/6965e1f80e968520098f8248e8fc2d2f010f475abd9f5c4e0fdb14ce8131a1df",
+        "tx": "8be092dd106a8144f6411ba3251dbe6fd8c9494b7b1b0b4c16f8c48c10f2b461",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/8be092dd106a8144f6411ba3251dbe6fd8c9494b7b1b0b4c16f8c48c10f2b461",
         "fee_stroops": "100",
         "tx_bytes": 244
       },
@@ -676,57 +677,57 @@
         "name": "while contested, the thief queues another payment",
         "expect": "fail",
         "error": "Contested",
-        "tx": "3591fa5c60f801801497491dc1190975fa796243102727f460bb19f90f49f6b6",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/3591fa5c60f801801497491dc1190975fa796243102727f460bb19f90f49f6b6"
+        "tx": "dcb3f7b99eed1a0be51ad3b96aaa8320a15c89c4e1bd7a7cfcdf084c99e1b354",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/dcb3f7b99eed1a0be51ad3b96aaa8320a15c89c4e1bd7a7cfcdf084c99e1b354"
       },
       {
         "id": "55a",
         "name": "a thief has the ML-DSA key and queues 900 XLM: two guardians call it off",
         "expect": "ok",
-        "tx": "0f7fc88366825bd845c339576d0a3745b5b19db65af43f1edda00d0aea0f9ec6",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/0f7fc88366825bd845c339576d0a3745b5b19db65af43f1edda00d0aea0f9ec6",
-        "cpu": 4676407,
-        "fee_stroops": "180272",
-        "tx_bytes": 2316
+        "tx": "e30c8f545feaa32df526651e3256adf1e7c53636a3352a5a13d599aac43c0a6f",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/e30c8f545feaa32df526651e3256adf1e7c53636a3352a5a13d599aac43c0a6f",
+        "cpu": 4915305,
+        "fee_stroops": "181767",
+        "tx_bytes": 2396
       },
       {
         "id": "55b",
         "name": "the guardians start replacing the stolen key",
         "expect": "ok",
-        "tx": "3b7588633c924730836ab23eac23bf849ffa4e3a9bf6b00c2187418165b4475e",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/3b7588633c924730836ab23eac23bf849ffa4e3a9bf6b00c2187418165b4475e",
-        "cpu": 8501389,
-        "fee_stroops": "768816",
+        "tx": "468c558094cb3da07ded8f67cd80f94a62187fb8ead1881036a7f10d944cdb24",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/468c558094cb3da07ded8f67cd80f94a62187fb8ead1881036a7f10d944cdb24",
+        "cpu": 8678846,
+        "fee_stroops": "768869",
         "tx_bytes": 18372
       },
       {
         "id": "55c",
         "name": "the thief, who has both keys, vetoes that. The account is now contested",
         "expect": "ok",
-        "tx": "bc88a11a0de8a8208e450083021d4c442183f078e4a62ea988451c504afdda3d",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/bc88a11a0de8a8208e450083021d4c442183f078e4a62ea988451c504afdda3d",
-        "cpu": 7363962,
-        "fee_stroops": "23121",
+        "tx": "a61f58bcb67dfcaf31154e6aff134eaf0185d7a0d895c1aede458055a76b4927",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/a61f58bcb67dfcaf31154e6aff134eaf0185d7a0d895c1aede458055a76b4927",
+        "cpu": 7688951,
+        "fee_stroops": "23218",
         "tx_bytes": 6232
       },
       {
         "id": "55d",
         "name": "but a stranger may send the money to the haven",
         "expect": "ok",
-        "tx": "acda5569d5958858a953da9e3d43b1b92f768da42c63aa410e1abe910ad96877",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/acda5569d5958858a953da9e3d43b1b92f768da42c63aa410e1abe910ad96877",
-        "cpu": 2656518,
-        "fee_stroops": "103761",
+        "tx": "be1017a525da5feaf4e82295c8c4441b2a4405a24982102bbea084169db2cffd",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/be1017a525da5feaf4e82295c8c4441b2a4405a24982102bbea084169db2cffd",
+        "cpu": 2741482,
+        "fee_stroops": "103787",
         "tx_bytes": 836
       },
       {
         "id": "56",
         "name": "the printed break-glass sheet ends the dispute with a new key",
         "expect": "ok",
-        "tx": "8859e683b4c66f9891b34dec56ea28d1fa4b87725b9a6447a51c151595bf51c6",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/8859e683b4c66f9891b34dec56ea28d1fa4b87725b9a6447a51c151595bf51c6",
-        "cpu": 14394985,
-        "fee_stroops": "60279",
+        "tx": "7161b3207b119a6b879f1dbdcd1297029217191e6db5a867a451dbf8e6d98384",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/7161b3207b119a6b879f1dbdcd1297029217191e6db5a867a451dbf8e6d98384",
+        "cpu": 15645159,
+        "fee_stroops": "60654",
         "tx_bytes": 14228
       },
       {
@@ -734,17 +735,17 @@
         "name": "new money arrives, and the thief signs with the stolen ML-DSA key",
         "expect": "fail",
         "error": "PqKeyMismatch",
-        "tx": "e31f43dd3eac6645471510656b46a09a8ce84b84d9a0ea0fabdad031f5ff8b3f",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/e31f43dd3eac6645471510656b46a09a8ce84b84d9a0ea0fabdad031f5ff8b3f"
+        "tx": "15be99bdd8ae13f3283bfd98c20ba150554a8b11fe17bb4f2d42ebde88deab6b",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/15be99bdd8ae13f3283bfd98c20ba150554a8b11fe17bb4f2d42ebde88deab6b"
       },
       {
         "id": "57",
         "name": "the owner puts the incident on record",
         "expect": "ok",
-        "tx": "26e1f5794351f35a20b2f412b344975b7b2373b1ae9e95738bcad0376bc3193f",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/26e1f5794351f35a20b2f412b344975b7b2373b1ae9e95738bcad0376bc3193f",
-        "cpu": 4983408,
-        "fee_stroops": "1544987",
+        "tx": "62e85e72344693de96667f1810de0e4536aa0dc22d8c06fc88731d20b0e001b5",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/62e85e72344693de96667f1810de0e4536aa0dc22d8c06fc88731d20b0e001b5",
+        "cpu": 5212631,
+        "fee_stroops": "1307227",
         "tx_bytes": 7028
       },
       {
@@ -752,17 +753,17 @@
         "name": "the Ed25519 key files a false incident report",
         "expect": "fail",
         "error": "InsufficientSignature",
-        "tx": "b3d8d0402d04203f3ec80624c3fa9aaedbddac0c5bc0ddb8f93018bf5af175ec",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/b3d8d0402d04203f3ec80624c3fa9aaedbddac0c5bc0ddb8f93018bf5af175ec"
+        "tx": "6edd5455009fecff90b1475ee463f387d255ec174187025355b998552b2e7e00",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/6edd5455009fecff90b1475ee463f387d255ec174187025355b998552b2e7e00"
       },
       {
         "id": "58",
         "name": "the owner turns on two-key mode. It makes the account safer, so it counts at once",
         "expect": "ok",
-        "tx": "b817124c998a4fba77912ad012f09a8058088866e5b8bac4ca83288c95ab3dcb",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/b817124c998a4fba77912ad012f09a8058088866e5b8bac4ca83288c95ab3dcb",
-        "cpu": 7345361,
-        "fee_stroops": "21680",
+        "tx": "fe532fc18c73026255cf57a7f6f41796f0eb7916ec595caf71586bd415b4f7a8",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/fe532fc18c73026255cf57a7f6f41796f0eb7916ec595caf71586bd415b4f7a8",
+        "cpu": 7694319,
+        "fee_stroops": "21785",
         "tx_bytes": 6272
       },
       {
@@ -770,17 +771,17 @@
         "name": "the thief, who has the Ed25519 key, quietly takes 1 XLM of the daily budget",
         "expect": "fail",
         "error": "UseQueue",
-        "tx": "ce6efb07a15ff5aadd57292ea695ba5a7f06d6867199b88075b87ee50ea90e1e",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/ce6efb07a15ff5aadd57292ea695ba5a7f06d6867199b88075b87ee50ea90e1e"
+        "tx": "80c4ca035d9818b51aa7906b997ada4f68552f70b6b88de4b7be90964f42161b",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/80c4ca035d9818b51aa7906b997ada4f68552f70b6b88de4b7be90964f42161b"
       },
       {
         "id": "58b",
         "name": "the thief queues 600 XLM. Nobody is watching, and nobody answers",
         "expect": "ok",
-        "tx": "ccac103e421d86e214b5ef2c9df2b784a82ba1a21218aced75dedb52d23f2c4f",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/ccac103e421d86e214b5ef2c9df2b784a82ba1a21218aced75dedb52d23f2c4f",
-        "cpu": 4552100,
-        "fee_stroops": "879967",
+        "tx": "a778dee5717abb4e0f4110928b289900edeb38c27de7cc975bf375b5e4d6e698",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/a778dee5717abb4e0f4110928b289900edeb38c27de7cc975bf375b5e4d6e698",
+        "cpu": 4933249,
+        "fee_stroops": "880081",
         "tx_bytes": 1352
       },
       {
@@ -788,25 +789,25 @@
         "name": "the thief confirms their own payment",
         "expect": "fail",
         "error": "NotAllowedForTier",
-        "tx": "8503436207a702dfd85314136590d2197565b8fe3dc7c66a6baa94bb9a034d8d",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/8503436207a702dfd85314136590d2197565b8fe3dc7c66a6baa94bb9a034d8d"
+        "tx": "ecb170378bd966f1041cd6934e2924875ce2243aa935290785fecdfbbee6345b",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/ecb170378bd966f1041cd6934e2924875ce2243aa935290785fecdfbbee6345b"
       },
       {
         "id": "58d",
         "name": "the delay is over and still nobody has stopped the theft, but it can't leave",
         "expect": "fail",
         "error": "NotConfirmed",
-        "tx": "58083717d0b4366d935c66a19b1ec310fb0429452bb83e621f97f852611c6706",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/58083717d0b4366d935c66a19b1ec310fb0429452bb83e621f97f852611c6706"
+        "tx": "289efffbad67a040632bb9ed32e948e5bb5c0b79d984bb3a9eae6f038d7daa0d",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/289efffbad67a040632bb9ed32e948e5bb5c0b79d984bb3a9eae6f038d7daa0d"
       },
       {
         "id": "59",
         "name": "the owner queues 200 XLM",
         "expect": "ok",
-        "tx": "71d574c987e97cfb0e4d081d022dab30f057f667992c14e360cbee1347aa09a4",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/71d574c987e97cfb0e4d081d022dab30f057f667992c14e360cbee1347aa09a4",
-        "cpu": 5838742,
-        "fee_stroops": "730370",
+        "tx": "94a02befa5b614ab115896b5cf0683bc95ffdb25e92bba3de862a090dc321a86",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/94a02befa5b614ab115896b5cf0683bc95ffdb25e92bba3de862a090dc321a86",
+        "cpu": 6226560,
+        "fee_stroops": "730486",
         "tx_bytes": 6448
       },
       {
@@ -814,57 +815,57 @@
         "name": "a thief who has only the ML-DSA key claims to be the Ed25519 key, and confirms it",
         "expect": "fail",
         "error": "InsufficientSignature",
-        "tx": "1e89d91d47463e2d254adbe4b5c548d257702048dd54aacc9320ad90def6e682",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/1e89d91d47463e2d254adbe4b5c548d257702048dd54aacc9320ad90def6e682"
+        "tx": "0e0ed9d2b34d47f22e3fee9f3fdeb0b0256bb5af493023846d1f08f6e910ce5b",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/0e0ed9d2b34d47f22e3fee9f3fdeb0b0256bb5af493023846d1f08f6e910ce5b"
       },
       {
         "id": "59b",
         "name": "two guardians confirm the owner's payment",
         "expect": "ok",
-        "tx": "118d3a1572171de83e7e75ee5e328039ce4167f51b655323d93ce06f8b42fa89",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/118d3a1572171de83e7e75ee5e328039ce4167f51b655323d93ce06f8b42fa89",
-        "cpu": 4743363,
-        "fee_stroops": "17934",
+        "tx": "c7caff040558b38b5f1b094394ddeae67248bfcd2d80faf60d2c261855379bc1",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/c7caff040558b38b5f1b094394ddeae67248bfcd2d80faf60d2c261855379bc1",
+        "cpu": 4919562,
+        "fee_stroops": "17986",
         "tx_bytes": 2244
       },
       {
         "id": "59c",
         "name": "the confirmed payment leaves",
         "expect": "ok",
-        "tx": "e316e02bd8f54d582c6a04c73eb8b14f8c3a51e90d418e7f6146c05186550431",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/e316e02bd8f54d582c6a04c73eb8b14f8c3a51e90d418e7f6146c05186550431",
-        "cpu": 1591841,
-        "fee_stroops": "8264",
-        "tx_bytes": 636
+        "tx": "767025255b987b673a8e954aeaadf6d24c280b53981a87c9b0c6409c3120d5ef",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/767025255b987b673a8e954aeaadf6d24c280b53981a87c9b0c6409c3120d5ef",
+        "cpu": 1880260,
+        "fee_stroops": "10020",
+        "tx_bytes": 828
       },
       {
         "id": "60",
         "name": "a thief with BOTH keys turns two-key mode off: it has to wait 14 days",
         "expect": "ok",
-        "tx": "eb263e312282b3633d9fd81ee1c9bfaf612ae188db0271b30eb1501ca3bffbf1",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/eb263e312282b3633d9fd81ee1c9bfaf612ae188db0271b30eb1501ca3bffbf1",
-        "cpu": 7472583,
-        "fee_stroops": "618085",
+        "tx": "192ae01d6aff9a13295cfccd3d32924549167ce630868b0dd01de25e33d87f06",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/192ae01d6aff9a13295cfccd3d32924549167ce630868b0dd01de25e33d87f06",
+        "cpu": 7852624,
+        "fee_stroops": "618199",
         "tx_bytes": 6344
       },
       {
         "id": "60a",
         "name": "which leaves the guardians two weeks to call it off",
         "expect": "ok",
-        "tx": "e7715940562f939981f497f9e0f2070884450c74df886b539c80cc35e7e30115",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/e7715940562f939981f497f9e0f2070884450c74df886b539c80cc35e7e30115",
-        "cpu": 4848324,
-        "fee_stroops": "19233",
-        "tx_bytes": 2316
+        "tx": "5989a3369aafb43ab50b0c90778a9abdb4feda657a8df02ac812b97af4d41aff",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/5989a3369aafb43ab50b0c90778a9abdb4feda657a8df02ac812b97af4d41aff",
+        "cpu": 5096177,
+        "fee_stroops": "20730",
+        "tx_bytes": 2396
       },
       {
         "id": "61",
         "name": "an ordinary G… account boards the Lifeboat: one signature, and its money stays where it is",
         "expect": "ok",
-        "tx": "f9fd099fd411723c383fc8e8e2240cb50e4274cfeecdab78c1f69a1e866e81fe",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/f9fd099fd411723c383fc8e8e2240cb50e4274cfeecdab78c1f69a1e866e81fe",
-        "cpu": 2613483,
-        "fee_stroops": "1923792",
+        "tx": "12b5bb4562a1cd7df6385be5b60a174ba1797c0e757a6fc04b6845ad2890ebee",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/12b5bb4562a1cd7df6385be5b60a174ba1797c0e757a6fc04b6845ad2890ebee",
+        "cpu": 2610706,
+        "fee_stroops": "1923791",
         "tx_bytes": 2388
       },
       {
@@ -872,15 +873,15 @@
         "name": "a stranger tries to move it while nothing is wrong",
         "expect": "fail",
         "error": "Calm",
-        "tx": "0864e70a076f385ca31319ae3a288bafe9e28f7897f52f000045e5d0d31f3a85",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/0864e70a076f385ca31319ae3a288bafe9e28f7897f52f000045e5d0d31f3a85"
+        "tx": "b9cb24f7fb126f95861cb9ccd90c94c222981ffb40730599dca110085a6c30a6",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/b9cb24f7fb126f95861cb9ccd90c94c222981ffb40730599dca110085a6c30a6"
       },
       {
         "id": "63",
         "name": "SIMULATION: somebody forges an Ed25519 signature, and a canary trips",
         "expect": "ok",
-        "tx": "de1df6287d5dc63d96a2966b1b67ee3c6372f36ab49e8c95d42c34e236633b2a",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/de1df6287d5dc63d96a2966b1b67ee3c6372f36ab49e8c95d42c34e236633b2a",
+        "tx": "51eecf3ac1753d7ed3f73250fad4121937bac73fcf023ef91c2b08b6c2c7c6d2",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/51eecf3ac1753d7ed3f73250fad4121937bac73fcf023ef91c2b08b6c2c7c6d2",
         "cpu": 1544123,
         "fee_stroops": "90996",
         "tx_bytes": 616
@@ -889,9 +890,9 @@
         "id": "64",
         "name": "the owner is asleep. A stranger carries everything to the owner's haven, and earns 0.5%",
         "expect": "ok",
-        "tx": "7b39b2f1a6f1fdbc1da07d25bb1e03493bfda6c9741c9494f73ad2ebb32fcf65",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/7b39b2f1a6f1fdbc1da07d25bb1e03493bfda6c9741c9494f73ad2ebb32fcf65",
-        "cpu": 2620410,
+        "tx": "a6630324504c2433f537d17f33379ca5347d67d6a4f774f951124b9d309b2b6a",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/a6630324504c2433f537d17f33379ca5347d67d6a4f774f951124b9d309b2b6a",
+        "cpu": 2620048,
         "fee_stroops": "107430",
         "tx_bytes": 1280
       },
@@ -899,8 +900,8 @@
         "id": "65",
         "name": "another ordinary account boards, with a crew of two friends",
         "expect": "ok",
-        "tx": "140bcab7563d767de3150d870551288c800c5c74c6d6fa978c2770045739ecfd",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/140bcab7563d767de3150d870551288c800c5c74c6d6fa978c2770045739ecfd",
+        "tx": "113f36e44cfabc776d4427df7e645833396b847a9c460f07ea61b265a9cca5d7",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/113f36e44cfabc776d4427df7e645833396b847a9c460f07ea61b265a9cca5d7",
         "cpu": 2103286,
         "fee_stroops": "1823342",
         "tx_bytes": 2260
@@ -909,8 +910,8 @@
         "id": "65a",
         "name": "it loses its key, and both friends call distress",
         "expect": "ok",
-        "tx": "baf2b57562f057de89125b7281d7e71b9ac5158f66acf16d94979ddb7edc911a",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/baf2b57562f057de89125b7281d7e71b9ac5158f66acf16d94979ddb7edc911a",
+        "tx": "531bee7e9d3346ce5a87edd8956810a784c9d371af0a40218b4fb64d07946b3c",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/531bee7e9d3346ce5a87edd8956810a784c9d371af0a40218b4fb64d07946b3c",
         "cpu": 1606455,
         "fee_stroops": "340921",
         "tx_bytes": 1460
@@ -919,12 +920,716 @@
         "id": "65b",
         "name": "its money moves to its haven. For a distress call nobody earns anything",
         "expect": "ok",
-        "tx": "83242ad829417c479cea2740560eff9c9edf7e2d874cb3dedfa14f471a5118c9",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/83242ad829417c479cea2740560eff9c9edf7e2d874cb3dedfa14f471a5118c9",
+        "tx": "8631f90346c3b3463dc0dae824bff0b05b9a8b4b0c11f580716a25468009a976",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/8631f90346c3b3463dc0dae824bff0b05b9a8b4b0c11f580716a25468009a976",
         "cpu": 2012795,
         "fee_stroops": "10112",
         "tx_bytes": 1308
       }
     ]
+  },
+  "lab": {
+    "ran_at": "2026-12-26T09:36:10.158Z",
+    "factory": "CC4PA4J6PX6C6LDCN4G4DTVP2UNCQFXCUVPUISKPBS5CNGNCQ5PFSASZ",
+    "stake_each": 1000,
+    "total": {
+      "replays": 12,
+      "at_stake": 12000,
+      "lost_baseline": 5340,
+      "lost_shielded": 42
+    },
+    "replays": {
+      "coincheck": {
+        "baseline": {
+          "account": "GDWXXU4C7A27ZF4DFGFJXAU2CNMDBNFEXVE4KXCFQCDQRBPIQOYOLOJ5",
+          "steps": [
+            {
+              "who": "thief",
+              "what": "The thief has the key, and pays themself everything",
+              "result": "done",
+              "tx": "6791801bee518af2ce7931f8c08f43d36ac3fbdba3d94e4400fdfb08e4a27454"
+            }
+          ],
+          "lost": 1000
+        },
+        "shielded": {
+          "account": "CBN5MPKAZP6VELKL7YZKFIG7ZXWYVOM375UBIHGWS4DPY6EM2VT7NVTD",
+          "steps": [
+            {
+              "who": "thief",
+              "what": "The thief has the Ed25519 key, and pays themself a single XLM",
+              "result": "refused",
+              "error": "NewDestination",
+              "tx": "cf3dcd11cc38ea49bf3458eb6dcebed69d8c21c75481e555a1e05bee3253679d"
+            },
+            {
+              "who": "thief",
+              "what": "So they queue 900 XLM",
+              "result": "done",
+              "tx": "97f9f344c80270004f825bcaf5945d2180b52c5abf99bdda380a97292f07e5a9"
+            },
+            {
+              "who": "thief",
+              "what": "Three days pass and nobody has looked. It still can't leave without a second key",
+              "result": "refused",
+              "error": "NotConfirmed",
+              "tx": "2deade60d5ee52eabde9c7f892d30a460c63f7064b086a24f84a862fc8e877f8"
+            }
+          ],
+          "lost": 0
+        }
+      },
+      "binance": {
+        "baseline": {
+          "account": "CAHCJ5TPMVCBRI33MUZVGQR6UWBGETH6GVTF4H2GEYDW4R67626GN2BO",
+          "steps": [
+            {
+              "who": "thief",
+              "what": "The signing service signs withdrawal 1 of 20 XLM",
+              "result": "done",
+              "tx": "8736018d8a6e38bfcea006bc485a94fb3ba5f2355077df40c335fcac0034cab0"
+            },
+            {
+              "who": "thief",
+              "what": "The signing service signs withdrawal 2 of 20 XLM",
+              "result": "done",
+              "tx": "ba8ab914e2da9f16f65733c81292a08791805f92a691788ff5a231327a11b7bd"
+            },
+            {
+              "who": "thief",
+              "what": "The signing service signs withdrawal 3 of 20 XLM",
+              "result": "done",
+              "tx": "94ff2785b40c3a85bae9241a11288355a326ed6a4ddf4b494eb982fb8629b52c"
+            },
+            {
+              "who": "thief",
+              "what": "The signing service signs withdrawal 4 of 20 XLM",
+              "result": "done",
+              "tx": "c3980bc8b12321afe5c9b5b11f18065764b70364fccb5746bf7b5743140585c5"
+            },
+            {
+              "who": "thief",
+              "what": "The signing service signs withdrawal 5 of 20 XLM",
+              "result": "done",
+              "tx": "28c546fa486db39fd9b7558d2045d149ee2efd8d4ee75b7f12e8db4dde23f880"
+            },
+            {
+              "who": "thief",
+              "what": "Withdrawal 6 exceeds what may leave in a day",
+              "result": "refused",
+              "error": "UseQueue",
+              "tx": "34b960a547ae04c47047ec6e69324c83cc05678e0aab06b12b0a766e94bf122b"
+            }
+          ],
+          "lost": 100
+        },
+        "shielded": {
+          "account": "CBPBVRLP7WSVNAGQ74ZTBSOTKKFPY3CDMZSVFRUFHH54H5UZTIJLP5ZL",
+          "steps": [
+            {
+              "who": "owner",
+              "what": "Long before the attack, the thief is an ordinary customer: the owner approves a first payment of 1 XLM",
+              "result": "done",
+              "tx": "ef09bbc34fd17b86ffdd6cb9f3dbba61d939d1b253ed7a841de969bd62081c6c"
+            },
+            {
+              "who": "anyone",
+              "what": "After its public day it is paid, and the address is known",
+              "result": "done",
+              "tx": "e9c2e268e9fd0623b204563a9ed4c2aa3dfd12e53aa411b01ed468e561127c59"
+            },
+            {
+              "who": "thief",
+              "what": "The hijacked service signs a withdrawal to a fresh address",
+              "result": "refused",
+              "error": "NewDestination",
+              "tx": "dd2f77d176cd10e36338fe9c560f9db5fd38735e873233a63466b3ffbb14b014"
+            },
+            {
+              "who": "thief",
+              "what": "It signs one to the known customer: 20 XLM",
+              "result": "done",
+              "tx": "e6edba258d5540fab80d48e7eb42697bee81af03c7c712b1abc17bff8003bf45"
+            },
+            {
+              "who": "thief",
+              "what": "And another. That is 40% of the day's budget, and the account freezes itself",
+              "result": "done",
+              "tx": "628be3a932af9fe6b62e56a1977349580ba6f4d3016a826fb4d79ecea38acc0c"
+            },
+            {
+              "who": "thief",
+              "what": "The next one is refused, and nobody had to be awake",
+              "result": "refused",
+              "error": "Frozen",
+              "tx": "ed0bb906f567d6f5934667aa8f66e792fa43e7c245cf011e0f9e4fec2ada0b0d"
+            }
+          ],
+          "lost": 40
+        }
+      },
+      "bybit": {
+        "baseline": {
+          "account": "CDO7XBBVLZE27FYTATKIU76CLLYXCGFN7HNQXN47WWPT35FXRZ3OGAWT",
+          "steps": [
+            {
+              "who": "owner",
+              "what": "The screen says: 50 XLM to Alice. The owner agrees",
+              "result": "said"
+            },
+            {
+              "who": "owner",
+              "what": "What the ML-DSA key signed is 900 XLM to the thief",
+              "result": "done",
+              "tx": "ae4ddb981b06254494db007617236f7c572ef722bf740899c0717659f23baade"
+            },
+            {
+              "who": "thief",
+              "what": "Three days pass, nobody calls it off, and the money leaves",
+              "result": "done",
+              "tx": "5aa3948a30ba9c14407ff853ebd771728d4b97ff894ffc23c132a60d9077b973"
+            }
+          ],
+          "lost": 900
+        },
+        "shielded": {
+          "account": "CBRBXIOUMD5C3M5EVQNUC4BZTRASNOJKDWLLPASRAWEZGG2NOU3ITTVX",
+          "steps": [
+            {
+              "who": "owner",
+              "what": "Before the attack: the account gets a verifier, after a public delay",
+              "result": "done",
+              "tx": "4a93c1b9dbbb9eed3d14dbfbd31b7ab143f9dc9b64d308554ddf4621341fc460"
+            },
+            {
+              "who": "owner",
+              "what": "The screen says: 50 XLM to Alice. The owner agrees",
+              "result": "said"
+            },
+            {
+              "who": "thief",
+              "what": "The app sends what was really signed: 900 XLM to the thief. The verifier's word is missing",
+              "result": "refused",
+              "error": "WitnessMissing",
+              "tx": "d0e966d55bc00e98669b7aa92c83f28b0c7db7986f705ddb90e02c18d97d73f3"
+            },
+            {
+              "who": "verifier",
+              "what": "Asked to sign too, qs-verify reads the request itself and refuses: STOP. GDBWS3W6JK7AISVC25UL4HVWEUYGCNMR5AIUPTKIYKXHZJ35J4J2NJRF (the address that gets the money) is not on the list.",
+              "result": "said"
+            },
+            {
+              "who": "thief",
+              "what": "The same trick with a new haven, signed with both keys",
+              "result": "refused",
+              "error": "WitnessMissing",
+              "tx": "b77b0c392cb7c7a65430ee93eee41c31adea17a46f4a3d2546a04376f2bdca0c"
+            },
+            {
+              "who": "owner",
+              "what": "The honest payment to Alice: qs-verify reads it, agrees, and signs",
+              "result": "done",
+              "tx": "be21d3f05b59078a974a9fcaae153e87fbecf2851cb6ac5e11369beb46631c1d"
+            },
+            {
+              "who": "anyone",
+              "what": "Alice is paid",
+              "result": "done",
+              "tx": "b0b7f880fa07b24e0f5483328bcabcdd142fc02d5c2d1a27c251f069b97e2cda"
+            }
+          ],
+          "lost": 0
+        }
+      },
+      "bitget": {
+        "baseline": {
+          "account": "CDSDTECYSF7NWOQ4KSO3JPB6BSSQ4J6FI7V3ATLUEUFPUHQBGMMAR7PQ",
+          "steps": [
+            {
+              "who": "thief",
+              "what": "The server marks the thief's withdrawal as approved, and the hot key signs 100 XLM",
+              "result": "done",
+              "tx": "20bc7f057a6e914e663e3ba57a72d03195faee852e3f1a727b8a896dd4e2bd55"
+            },
+            {
+              "who": "thief",
+              "what": "More than a day's budget has to wait in the queue",
+              "result": "refused",
+              "error": "UseQueue",
+              "tx": "e7d9597018a57059c179f9735d057378747babc3fc288b44e5a41e1566ec7907"
+            }
+          ],
+          "lost": 100
+        },
+        "shielded": {
+          "account": "CCD5UZFSSU2KFV7SOCNIPWOG4QFUSD2ME2FWUDX2AJCCFDNQE6KSKMA6",
+          "steps": [
+            {
+              "who": "thief",
+              "what": "The server marks the thief's withdrawal as approved. The account asks its own list",
+              "result": "refused",
+              "error": "NewDestination",
+              "tx": "395c456cfe93d801b2042bb38ccdb5e742831581bb6397b286ab945d46e8d23f"
+            },
+            {
+              "who": "thief",
+              "what": "So the hot key queues 500 XLM",
+              "result": "done",
+              "tx": "43a9c769988cd68f99226fc3edb1ed800b048ff712896b539e61d585bc42bddc"
+            },
+            {
+              "who": "thief",
+              "what": "The server claims that the owner confirmed it, with the hot key's signature",
+              "result": "refused",
+              "error": "TierNotProvided",
+              "tx": "918aff45d8815dc6cde7246d3dcfb51fadd7da9ef8e30cae878b2f5903852fec"
+            },
+            {
+              "who": "thief",
+              "what": "The delay is over, but there is no second key",
+              "result": "refused",
+              "error": "NotConfirmed",
+              "tx": "28391dd62bb99f2a2918f2e1d010512aac15c25968e420a5cff8d6bc11f52a0c"
+            }
+          ],
+          "lost": 0
+        }
+      },
+      "drift": {
+        "baseline": {
+          "account": "GDEUMHWRIGBRI7TPHJYVBPXVAVKFDZ66IMI7VBMEL7BGC7CITGYGNUPV",
+          "steps": [
+            {
+              "who": "owner",
+              "what": "The owner is talked into signing a payment without a time limit. The thief keeps it",
+              "result": "said"
+            },
+            {
+              "who": "thief",
+              "what": "Weeks later the thief sends it",
+              "result": "done",
+              "tx": "61df68dd2556c5e6cc462ed8dc7f0fbe044e95b6251ffc2c235b62c4df7bf51a"
+            }
+          ],
+          "lost": 900
+        },
+        "shielded": {
+          "account": "CD63YKXDUX4CSAUHA2DJ36NB73EWKQI7JSDO3XVOOT3VBHJIL33P6WGX",
+          "steps": [
+            {
+              "who": "thief",
+              "what": "The owner is talked into signing a payment that is valid for three weeks",
+              "result": "refused",
+              "error": "ValidityTooLong",
+              "tx": "7dcc4584ee67a2d5bdb96bf7fd85df1f71e9990b81b11f7f902ab35004b0e781"
+            },
+            {
+              "who": "thief",
+              "what": "A normal signature, kept for later",
+              "result": "refused",
+              "error": "SignatureExpired",
+              "tx": "e699e28b646c1415e0b826fdb6348fe58eac727414498e03b60f920456fa8245"
+            },
+            {
+              "who": "owner",
+              "what": "The owner has second thoughts, and voids every signature made so far",
+              "result": "done",
+              "tx": "bb68ee80c27514c0e4fa08796af5e746b231dc60ffd64dbd0489c2a376e44540"
+            },
+            {
+              "who": "thief",
+              "what": "One that hadn't run out yet",
+              "result": "refused",
+              "error": "StaleEpoch",
+              "tx": "2cef4f5f876942024974a005333a0820f13e990df28c349547082c6bee513a5d"
+            }
+          ],
+          "lost": 0
+        }
+      },
+      "ronin": {
+        "shielded": {
+          "account": "CC4ZRJM2GXTE5SSWRMH5OEOFDF7Z5RNETW67LZFCYGB3BD2COUBZD4TE",
+          "steps": [
+            {
+              "who": "thief",
+              "what": "With the keys of two guardians, the thief starts a recovery to a key of their own",
+              "result": "done",
+              "tx": "dfb19435f4f7e2fdeedabbf8507949e4e2377f3132ef62e3efe13f8761badba0"
+            },
+            {
+              "who": "thief",
+              "what": "The owner misses it. The thief is the owner now, of an account that has just sent its money to the haven",
+              "result": "done",
+              "tx": "fbb7520e66ed46357e7c91674f8b39247e71ccb2de0bd45110b9e9d273e96369"
+            },
+            {
+              "who": "thief",
+              "what": "The new owner queues a payment anyway",
+              "result": "refused",
+              "error": "OnProbation",
+              "tx": "72ef987015d5836b36b0902147a09e8e3705eacd858f00f200156b4d33fe5ca1"
+            },
+            {
+              "who": "owner",
+              "what": "The haven holds 1000 of 1000 XLM, behind a key that nobody stole",
+              "result": "said"
+            }
+          ],
+          "lost": 0
+        },
+        "baseline": {
+          "account": "CDQGY3CFLOOUYIEGI52JRB7SGD7VQBGIKQF4MOXMS6QB2WQ7SS4ILA2R",
+          "steps": [
+            {
+              "who": "thief",
+              "what": "With the keys of two guardians, the thief starts a recovery to a key of their own",
+              "result": "done",
+              "tx": "450baad992b51f648aee5446712b64ec44ee74a09c0bd2e78b5a96ee5e491fcc"
+            },
+            {
+              "who": "thief",
+              "what": "The owner misses it. The thief is the owner now",
+              "result": "done",
+              "tx": "f28d45618a218902487be94bc7923f45bd495cdd747041a8cd065c8e4686247f"
+            },
+            {
+              "who": "thief",
+              "what": "The new owner queues 900 XLM for themself",
+              "result": "done",
+              "tx": "f379403fff533f3802b415272c587b5988c8736423b372a02f533c2af93dbe6c"
+            },
+            {
+              "who": "thief",
+              "what": "Three days pass, nobody calls it off, and the money leaves",
+              "result": "done",
+              "tx": "b21aa9087fed08f24f7eaca0d9f143ea25011d30d317e3923100aa923d088d57"
+            }
+          ],
+          "lost": 900
+        }
+      },
+      "poison": {
+        "baseline": {
+          "account": "CDYIPPEH4MPKNYRMAJT5YYSMRVCY4K5DUBYRYX5CTPQRUEUMPD26S2P2",
+          "steps": [
+            {
+              "who": "owner",
+              "what": "The owner pays a friend 5 XLM",
+              "result": "done",
+              "tx": "d95326f4fb24c90ff6c51e59facee83f0adce7185b546a9a3bdffc6da2ac7665"
+            },
+            {
+              "who": "owner",
+              "what": "The thief's address has the same ends. The owner copies that one, and pays 90 XLM",
+              "result": "done",
+              "tx": "64cec594fd72619293ae76920469ead63dee31b5c9dc70744a4754795f2d461e"
+            }
+          ],
+          "lost": 90
+        },
+        "shielded": {
+          "account": "CDY3IERKXXFRNJRERFIXEJCC4XMP5I6EBVK7BUSLMVGECXHDXTUZSSUE",
+          "steps": [
+            {
+              "who": "owner",
+              "what": "Long before the attack, the owner names a friend as trusted",
+              "result": "done",
+              "tx": "5b22daccea8fdf60cc56f2501147960693a45024cacf71278ed88563190ad0c6"
+            },
+            {
+              "who": "owner",
+              "what": "The friend is paid 5 XLM at once",
+              "result": "done",
+              "tx": "cd4c327a3a6204ec244b2f094872887834b7cd6a64b44c05e8120f734c91c277"
+            },
+            {
+              "who": "owner",
+              "what": "The owner copies the thief's address, which has the same ends",
+              "result": "refused",
+              "error": "NewDestination",
+              "tx": "d994805fbab249f5ae724cf778dd6dcd9de0ebc33bed834e63553e0329ffc699"
+            },
+            {
+              "who": "verifier",
+              "what": "Before they queue it, qs-verify says: !! GA5SJM6UZE6NCC5XMNVCTXWWJN5BCLOPI3F2ITZEXJB3RTK5FOV2YQGG is made to look like GA5S4WEKDHU7727VSEEATTKDO74THMGDKSMGYP3NX4JLDJ6JFOMIYQGG. It is another address",
+              "result": "said"
+            }
+          ],
+          "lost": 0
+        }
+      },
+      "drainer": {
+        "baseline": {
+          "account": "CAEGRGIUIB62RVQS2RBQOD3DOI7AL5BZCIHDIBRTKY2ST3QKV36CQ24M",
+          "steps": [
+            {
+              "who": "owner",
+              "what": "A website asks for a signature. It is an allowance of 100 XLM",
+              "result": "done",
+              "tx": "b4b0fd59d502c0b6fd84a1277965c4dbba4381569f06d5db3bd97997aa753798"
+            },
+            {
+              "who": "thief",
+              "what": "The thief takes it later, without asking again",
+              "result": "done",
+              "tx": "e1adfc58f77ee99d6bad06e03943b1a2793a15fce2a895a0cf8bc6028be60f4c"
+            }
+          ],
+          "lost": 100
+        },
+        "shielded": {
+          "account": "CB2L7FLIOCBKUPPSMPEX6QJGN5UTUOFZKVDFFSG73L5OJ7VPBZRH24C3",
+          "steps": [
+            {
+              "who": "owner",
+              "what": "A website asks for a signature. It is an allowance of 100 XLM",
+              "result": "refused",
+              "error": "ApproveDenied",
+              "tx": "942128339ebf1df5b9bc8582057ee9f96f320c1e882a325ef5618d8e6e83dc47"
+            },
+            {
+              "who": "owner",
+              "what": "The website asks for the same through the queue",
+              "result": "refused",
+              "error": "ApproveDenied",
+              "tx": "8f37724d112694263f6fc5dae853fee856af40f89df8e1f6f1b0e91f1f6af554"
+            }
+          ],
+          "lost": 0
+        }
+      },
+      "redpill": {
+        "baseline": {
+          "account": "CBIAIHXJPJFU3P64GYFZB3AP474GC2LZGQUWSVEACUEWJ2O5ZSR4YJMS",
+          "steps": [
+            {
+              "who": "owner",
+              "what": "The wallet simulates a swap of 50 XLM for 50 GOLD. It looks right, and the owner signs",
+              "result": "said"
+            },
+            {
+              "who": "thief",
+              "what": "The thief turns the market crooked",
+              "result": "done",
+              "tx": "00c49ea2424c2e9404f9b9b5efbadbc7c2d2d9cad1a5704485c80ff121eade9e"
+            },
+            {
+              "who": "owner",
+              "what": "The signed swap runs. The market takes 50 XLM and gives nothing",
+              "result": "done",
+              "tx": "3435020acfa7977765ad0d6fc6c69dc335f13fc9fd689f5ab11f0a4bc2850c89"
+            }
+          ],
+          "lost": 50
+        },
+        "shielded": {
+          "account": "CBOFWGZR7CN7GLAO3NA2PUE4HOT5JZNN5T2A2LVSQJI22JZCNHDCLPY6",
+          "steps": [
+            {
+              "who": "owner",
+              "what": "Long before the attack, the owner tries the market with 1 XLM. A new contract waits for a public day too",
+              "result": "done",
+              "tx": "bca992ebb1d9ca49b14d6a9a1809c4f376bee515eaec57295c2bc3cf20121778"
+            },
+            {
+              "who": "anyone",
+              "what": "It was honest then",
+              "result": "done",
+              "tx": "b624c3876aeb216503adba9bdad704926ebefd77a0eaad804ee9c157b8b58fd9"
+            },
+            {
+              "who": "owner",
+              "what": "The wallet simulates a swap of 50 XLM for 50 GOLD. The owner signs “at most 50 XLM out, at least 50 GOLD in”",
+              "result": "said"
+            },
+            {
+              "who": "thief",
+              "what": "The thief turns the market crooked",
+              "result": "done",
+              "tx": "accd4546dd0b784dc619bc31afa1d21948c44b02906fa6d347fbbcb366c6caac"
+            },
+            {
+              "who": "owner",
+              "what": "The signed swap runs, no GOLD arrives, and everything is undone",
+              "result": "refused",
+              "error": "EffectBound",
+              "tx": "d2b50875a8127c6febdda4f82193409e869fc0495903b2fc5e509237c85d0896"
+            },
+            {
+              "who": "thief",
+              "what": "The same swap without bounds, as other wallets sign it",
+              "result": "refused",
+              "error": "ViaExecute",
+              "tx": "b629e5f646bacf3cd452896733361ceffc94ce9fdfb1dd64575aa818bf917bd5"
+            }
+          ],
+          "lost": 0
+        }
+      },
+      "agent": {
+        "baseline": {
+          "account": "CAZVRVRF77OP7OAA5O52B5GC4CUZPENV2IKYYJKNGDWGWATFEAW2G2TS",
+          "steps": [
+            {
+              "who": "agent",
+              "what": "Injected text tells the agent to pay the thief. It holds the Ed25519 key, and pays 100 XLM",
+              "result": "done",
+              "tx": "d71a436195a00038946d7931e6de0dffeffba2b1bc5d65f9731fe35d8182d45f"
+            },
+            {
+              "who": "thief",
+              "what": "More than a day's budget has to wait in the queue",
+              "result": "refused",
+              "error": "UseQueue",
+              "tx": "fa4cbed67315be895593b82ffeabe78f7925d1b49fd904d4656abbd4b7ade422"
+            }
+          ],
+          "lost": 100
+        },
+        "shielded": {
+          "account": "CBXZJBHFFLBISHRQMQKQTZN7UEWKX4MBXNVVJMZGNEOZUZSOXNFIDWIG",
+          "steps": [
+            {
+              "who": "agent",
+              "what": "The agent buys something from its shop, for 1 XLM",
+              "result": "done",
+              "tx": "fac8c0fd179226c7cdb0319831544ab952907ae689926cf9d38d118c5c96b930"
+            },
+            {
+              "who": "agent",
+              "what": "Injected text tells the agent to pay the thief",
+              "result": "refused",
+              "error": "MandateExceeded",
+              "tx": "3777ad48a6db19f4a1e22a53b80c6c93fffef6c1cae37c029846ab1865f4c375"
+            },
+            {
+              "who": "agent",
+              "what": "Then to overpay the shop",
+              "result": "refused",
+              "error": "MandateExceeded",
+              "tx": "9ce525e74ebd586fab0a60db1026b84a14fe32a01091e2d5321a50880be3656d"
+            },
+            {
+              "who": "thief",
+              "what": "The thief copies the agent's key file, and tries the other key in it: 2 XLM",
+              "result": "done",
+              "tx": "04fbd27faa36d6a459f6db273551a093cadc8aee1d60546dd7df9dc74e8ce798"
+            },
+            {
+              "who": "watchtower",
+              "what": "That key was planted. The watchtower opens the trap, which ends all hot keys and freezes the account",
+              "result": "done",
+              "tx": "42fbd8603b92993b9d25be9dec12a2aa67d13f007ac0ffb35b8e8c7c790d6532"
+            },
+            {
+              "who": "thief",
+              "what": "The thief tries it again",
+              "result": "refused",
+              "error": "Frozen",
+              "tx": "2857f7bc8d4492774f33d1cc3e3dce50873e7129719bc486161ddb5dc69ba638"
+            }
+          ],
+          "lost": 2
+        }
+      },
+      "wrench": {
+        "shielded": {
+          "account": "CBXTB5S7EOXTNRMRNUQNAQB6VPO3ZTC4ABOHRMI5AARR7QLKHUIPUIFA",
+          "steps": [
+            {
+              "who": "owner",
+              "what": "Forced, the owner signs a payment with every key there is",
+              "result": "refused",
+              "error": "NewDestination",
+              "tx": "4e8075f73363399147e292496af36bdd3a10cd12336dae49a03a82d754a5b481"
+            },
+            {
+              "who": "owner",
+              "what": "The owner can only queue 900 XLM, for everyone to see",
+              "result": "done",
+              "tx": "75a20bb42138828a9360ff810f375561cb32e5d22ef720670e7fb833c170349b"
+            },
+            {
+              "who": "guardians",
+              "what": "Two friends see it and call it off",
+              "result": "done",
+              "tx": "bd91a38474553b0b621c1e8f84f3dbfa82f4f161ba6315a34e38d61640f51289"
+            }
+          ],
+          "lost": 0
+        },
+        "baseline": {
+          "account": "CCDMSOWWMZQCBNUOTXLAS2T2OGZESAOOAXEGH4A2JFL2SGZG2WPVVIDN",
+          "steps": [
+            {
+              "who": "owner",
+              "what": "Forced, the owner pays what can leave at once: 100 XLM",
+              "result": "done",
+              "tx": "9ab7abd49f71ea5462b030a944627297e1fbae16bb5ce618ee9ce427d369be2d"
+            },
+            {
+              "who": "owner",
+              "what": "And queues the other 900",
+              "result": "done",
+              "tx": "ce1dbd5c5ecff071e49b6ea81c0cd581584cb4a854220a1d16d2a64005147f04"
+            },
+            {
+              "who": "guardians",
+              "what": "Two friends see it and call it off",
+              "result": "done",
+              "tx": "07d518178cf50442e92b3665672021fc53f9255ab629884110d0cf9db9e34c4c"
+            }
+          ],
+          "lost": 100
+        }
+      },
+      "quantum": {
+        "baseline": {
+          "account": "GDAUR664BP6AKX5BXNFMJI73UZEW2AXWUEREHRJNBLH3VFYBKKMB4BVK",
+          "steps": [
+            {
+              "who": "thief",
+              "what": "The thief derives the private key from the address, and pays themself everything",
+              "result": "done",
+              "tx": "0a3c833c7e10ed18faeec537f308ed71fbc9d3dbf3b723b972a7a94791cc9f6b"
+            }
+          ],
+          "lost": 1000
+        },
+        "shielded": {
+          "account": "CCOPDXPAND43WUQCNY34YNW2IOGF7DE5UZFVK7QJ3FLOXB7SUXLKHRCJ",
+          "steps": [
+            {
+              "who": "thief",
+              "what": "While the canary lives: the thief has the Ed25519 key, and pays themself",
+              "result": "refused",
+              "error": "NewDestination",
+              "tx": "8f99053ec0c85b7a17f71dfccf0433af72b2f3d163b664b5ad4f07f7fa51ba82"
+            },
+            {
+              "who": "anyone",
+              "what": "SIMULATION: somebody forges a signature for the canary's bounty, and it dies",
+              "result": "done",
+              "tx": "5e78566170fc93c1f6650f704a5479dcfc74f71aa53c3e3403db50232b504c5d"
+            },
+            {
+              "who": "thief",
+              "what": "The Ed25519 key can't even queue anymore",
+              "result": "refused",
+              "error": "LockedDown",
+              "tx": "e6ddeb86744a6b6baf006efde8f0ff2d05d2aa886b6e678902f84ffe27813377"
+            },
+            {
+              "who": "owner",
+              "what": "The ML-DSA key still works",
+              "result": "done",
+              "tx": "eb3af91a3f961f7f127aaba04fa90e3a780a8f19099490ea94c00d28a63ec7e0"
+            }
+          ],
+          "lost": 0
+        }
+      }
+    }
   }
 }

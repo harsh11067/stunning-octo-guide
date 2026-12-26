@@ -302,9 +302,9 @@ failed.forEach((r) => console.error(r.reason));
 rows.sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
 if (failed.length === 0) {
   const file = new URL("../proof.json", import.meta.url);
-  // v2 has its own demo, whose part of the file stays as it is.
-  const { v2 } = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { v2?: unknown }) : {};
-  const proof = { network: "testnet", passphrase: PASSPHRASE, generated_at: new Date().toISOString(), contracts, rows, v2 };
+  // demo:v2 and the lab write parts of this file too, and those stay as they are.
+  const others = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as object) : {};
+  const proof = { ...others, network: "testnet", passphrase: PASSPHRASE, generated_at: new Date().toISOString(), contracts, rows };
   writeFileSync(file, `${JSON.stringify(proof, null, 2)}\n`);
 }
 console.log(`\n${rows.length} transactions, ${rows.filter((r) => r.expect === "fail").length} of them attacks that failed as required.`);

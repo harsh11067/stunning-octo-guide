@@ -61,7 +61,7 @@ A `G...` guardian can be forged by the very attacker that lockdown is about. Onc
 
 **25. Auditors can't approve late.** Approvals close when a release is scheduled. Otherwise a council could announce a release with no approval and add one in the last minute.
 
-**26. A replay judges a release, not a diff.** `dar` asks the old and the new code the same 19,696 questions and lists each no that became a yes. The bad release of our drill differs in one missing check. The replay finds 98 such answers.
+**26. A replay judges a release, not a diff.** `dar` asks the old and the new code thousands of the same questions and lists each no that became a yes. The bad release of our drill differs in one missing check. The replay finds 98 such answers.
 
 **27. The network takes an account that never sent anything for one that has been silent forever.** We found this while testing dormancy plans: such an account has no last activity, so a plan for "a year of silence" would be valid at once. The SDK refuses to write one. For the same reason, an owner who only approves calls that a sponsor sends looks silent.
 
@@ -78,6 +78,30 @@ A `G...` guardian can be forged by the very attacker that lockdown is about. Onc
 **33. A distress call pays nothing.** Whoever carries a Lifeboat after a canary trip may earn up to 1%. After a distress call nobody does, or a crew could earn money by calling it.
 
 **34. The backup watchtower knows nothing and needs nothing.** It runs on GitHub's schedule without a secret, finds boarded accounts from the ledger, and lets Friendbot pay the fees. So it can be copied by anyone, and nobody can blackmail it.
+
+## Version 3
+
+**35. The account judges meanings, because signatures can't.** In most thefts since 2022 the right key signed. More signers wouldn't have helped, since they all looked at the same screen. So the rules stand where nobody can lie to them: in the account, about the request itself and about real balances.
+
+**36. A trap must not be recognizable, not even by simulation.** The plan marked honey keys in storage. All storage is public and simulating is free, so a thief could have asked the chain which keys are traps. Every mandate now carries a tag that looks random, and only the owner knows which have a secret behind them. The price: the trap doesn't close by itself. Someone with the secret has to open it, within the rest that follows the first use of *every* mandate.
+
+**37. The breaker counts against the budget, not the balance.** A share of the balance needs a balance from this morning, which nobody can prove, and a thief could pay money in first. Only a colder key can raise the budget.
+
+**38. The payment that trips the breaker goes through.** Refusing it undoes everything in the call, the freeze included. So the account pays, and then freezes. The loss is one payment, and the design says so.
+
+**39. Known means paid by a colder key.** If any payment made an address known, a thief would pay themself one stroop first.
+
+**40. The second program is written in another language, by the specification.** A verifier that shares the app's code shares its mistakes and its supply chain. `qs-verify` has two decoders of its own, computes the danger flags without looking at the contract's code, and the account checks that it found at least the same ones.
+
+**41. The verifier can only say no.** Its signature alone does nothing. If it is stolen, the owner loses the second look and no money.
+
+**42. A new verifier waits like a loosening.** It sounds like more safety. But a thief could name their own, and lock the owner out of their own account.
+
+**43. `execute` compares real balances and trusts no simulation.** A contract can tell whether it is being simulated. It can't change what the token contract says afterwards.
+
+**44. After a recovery, the money goes to the haven.** Guardians can be fooled by a fake voice. Then the new key belongs to the thief, but the money is in a place whose keys the guardians never had, and for 30 days no rule can be loosened.
+
+**45. The lab shows what is still lost.** A table of zeros would look better, and nobody should believe it.
 
 ## Practical
 

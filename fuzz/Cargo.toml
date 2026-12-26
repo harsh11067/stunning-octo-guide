@@ -18,6 +18,8 @@ quanta-tests = { path = "../contracts/tests" }
 quanta-account-v2 = { path = "../contracts/quanta-account-v2" }
 quanta-shared = { path = "../contracts/shared" }
 mldsa-verifier = { path = "../contracts/mldsa-verifier" }
+qs-verify = { path = "../tools/qs-verify" }
+serde_json = "1"
 
 [[bin]]
 name = "check_auth"
@@ -43,6 +45,13 @@ bench = false
 [[bin]]
 name = "rescue_auth"
 path = "fuzz_targets/rescue_auth.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "verifier_decode"
+path = "fuzz_targets/verifier_decode.rs"
 test = false
 doc = false
 bench = false

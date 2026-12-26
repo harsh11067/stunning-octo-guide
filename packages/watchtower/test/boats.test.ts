@@ -112,6 +112,7 @@ describe("Watchtower with a Lookout", () => {
       tripped: async () => new Set<string>(),
       sync: async () => "",
       extendTtl: async () => "",
+      lifetimes: async () => ({}),
     };
     const [lookout, sentinel] = [{ reconcile: vi.fn(async () => {}) }, { reconcile: vi.fn(async () => {}) }];
     const tower = new Watchtower(chain, store, [], { lookout, sentinel });

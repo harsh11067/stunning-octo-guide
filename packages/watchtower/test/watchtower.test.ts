@@ -21,6 +21,11 @@ class FakeChain implements Chain {
   started: (number | string)[] = [];
   sync = vi.fn(async (_: string) => "tx");
   extendTtl = vi.fn(async (_: string) => "tx");
+  /** Canaries that aren't named here live long. */
+  lives: Record<string, number | undefined> = {};
+  async lifetimes(ids: string[]) {
+    return Object.fromEntries(ids.flatMap((c) => (c in this.lives && this.lives[c] === undefined ? [] : [[c, this.lives[c] ?? 9_999_999]])));
+  }
   async health() {
     return { oldestLedger: this.oldest, latestLedger: this.latest };
   }
@@ -148,4 +153,17 @@ it("sends an alert again until it is delivered", async () => {
   await tower.tick();
   await tower.tick();
   expect(sink).toHaveBeenCalledTimes(2);
+});
+
+it("keeps the canaries alive too, and says so when one is gone", async () => {
+  const store = new SqliteStore(":memory:");
+  const chain = new FakeChain();
+  const tower = new Watchtower(chain, store, [], { trustedCanaries: ["LONG", "SHORT", "GONE"], retryDelayMs: 0 });
+  chain.lives = { SHORT: 300, GONE: undefined };
+  await tower.reconcile();
+  expect(chain.extendTtl.mock.calls).toEqual([["SHORT"]]);
+  const alerts = store.pendingAlerts();
+  expect(alerts.map((a) => a.text)).toEqual([expect.stringContaining("Canary GONE can't be found on chain")]);
+  await tower.reconcile();
+  expect(store.pendingAlerts()).toHaveLength(alerts.length);
 });

@@ -10,6 +10,7 @@ npm run quanta -- --help
 npm run demo:v2       # about 8 minutes, writes the v2 part of proof.json
 npm run drill:sentinel  # about a minute, the watchtower against a real theft on testnet
 npm run drill:backup    # about 80 seconds, a tower that knows nothing saves a sleeping account
+npm run lab           # about 4 minutes, twelve thefts, writes `lab` in proof.json
 npm run app           # web app on http://localhost:5173
 ```
 
@@ -22,7 +23,7 @@ cargo fmt --all --check && cargo clippy --all-targets -- -D warnings
 npm run contracts:build && npm run contracts:test   # some tests load the compiled wasm
 npm run typecheck && npm test
 npm run docs:render                                 # after proof.json changes
-npm run app:test -- story pages passkey wallet scene               # add `chain live rescue` for the testnet flows
+npm run app:test -- story pages passkey wallet scene               # add `chain live rescue lab` for the testnet flows
 ```
 
 ## Know before editing
@@ -42,4 +43,8 @@ npm run app:test -- story pages passkey wallet scene               # add `chain 
 - `README.md` holds only one generated table, the numbers. The proof tables and contract IDs are in `docs/PROOF.md`. All come from `docs:render`.
 - `.github/workflows/watchtower.yml` acts on testnet by itself every 15 minutes.
 - Two-key mode counts signatures, not what a caller claims to be. After changing who may queue or confirm, run `rescue_invariants`.
+- `scripts/gen-witness-vectors.ts` writes `vectors/witness.json`, which the contract suite and `tools/qs-verify` check. The verifier computes its flags from the specification. Never copy the contract's code into it.
+- `lab.spec.ts` tests the verifier only with `QS_VERIFY=<path of the built qs-verify>`.
+- `npm run deploy:v2 -- --code` uploads new account code without replacing the registries.
+- A break-glass key signs once. Resend the same call instead of signing again.
 - Some refusals happen before a call asks for a signature, so simulation can't record them. Use `authorizeUnrecorded` for those.

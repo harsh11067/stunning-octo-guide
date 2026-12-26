@@ -88,8 +88,29 @@ export async function readAccounts(server: rpc.Server, ids: string[]): Promise<A
 /** What a contract holds of a token, in the token's own storage. */
 export const balanceKey = (token: string, holder: string): xdr.LedgerKey => persistent(token, [xdr.ScVal.scvSymbol("Balance"), Address.fromString(holder).toScVal()]);
 
-/** Where a v2 account keeps its queue and its pending changes. */
-export const rescueKeys = (id: string): xdr.LedgerKey[] => ["Queue", "Pending"].map((k) => persistent(id, [xdr.ScVal.scvSymbol(k)]));
+/** Entries that a check may read besides the instance, by what they are about. */
+export interface RescueEntries {
+  /** Addresses the account may have paid before. */
+  paid?: string[];
+  /** The same for customers of an exchange. */
+  numbers?: [address: string, number: bigint][];
+  plans?: bigint[];
+  mandates?: number[];
+}
+
+/** Where a v2 account keeps its queue, its pending changes, and what else is named. */
+export function rescueKeys(id: string, { paid = [], numbers = [], plans = [], mandates = [] }: RescueEntries = {}): xdr.LedgerKey[] {
+  const sym = xdr.ScVal.scvSymbol;
+  const who = (a: string) => Address.fromString(a).toScVal();
+  return [
+    [sym("Queue")],
+    [sym("Pending")],
+    ...paid.map((a) => [sym("Paid"), who(a)]),
+    ...numbers.map(([a, n]) => [sym("PaidId"), who(a), xdr.ScVal.scvU64(n)]),
+    ...plans.map((n) => [sym("Plan"), xdr.ScVal.scvU64(n)]),
+    ...mandates.map((n) => [sym("Mandate"), xdr.ScVal.scvU32(n)]),
+  ].map((k) => persistent(id, k));
+}
 
 /** What the Lifeboat stores of one account: its plan, and a distress call if there is one. */
 export const boatKeys = (lifeboat: string, owner: string): [plan: xdr.LedgerKey, distress: xdr.LedgerKey] => {

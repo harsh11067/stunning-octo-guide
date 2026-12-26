@@ -353,8 +353,8 @@ export class RescueAccount {
     return this.call("execute", { calls, bounds }, key, { validFor: 100, ...o });
   }
   /** The same after a public delay, for more than the instant budget allows. */
-  async queueExecute(calls: PlanCall[], bounds: Bound[], key: RescueKey, o?: RescueCall): Promise<TxResult & { id: bigint }> {
-    const r = await this.call("queue_execute", { calls, bounds }, key, o);
+  async queueExecute(calls: PlanCall[], bounds: Bound[], key: RescueKey, o: RescueCall = {}): Promise<TxResult & { id: bigint }> {
+    const r = await this.call("queue_execute", { calls, bounds }, key, { validFor: 100, ...o });
     return { ...r, id: unwrap(specs.rescue.funcResToNative("queue_execute", r.value!)) as bigint };
   }
   /** Agrees to a payment that another key started. */

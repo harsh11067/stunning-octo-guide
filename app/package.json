@@ -15,6 +15,7 @@
     "@fontsource-variable/figtree": "5.3.1",
     "@fontsource/jetbrains-mono": "5.3.1",
     "@noble/hashes": "2.5.1",
+    "@quantaswitch/lab": "0.1.0",
     "@quantaswitch/radar": "0.1.0",
     "@quantaswitch/sdk": "0.1.0",
     "@quantaswitch/watchtower": "0.1.0",

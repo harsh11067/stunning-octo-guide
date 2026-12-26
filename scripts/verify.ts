@@ -48,9 +48,14 @@ interface Row {
   expect: "ok" | "fail" | "rejected";
   tx?: string;
 }
+interface Lane {
+  account: string;
+  steps: { what: string; result: "done" | "refused" | "said"; tx?: string }[];
+}
 interface Proof {
   rows: Row[];
   v2: { contracts: Record<string, string>; rows: Row[] };
+  lab: { replays: Record<string, { baseline: Lane; shielded: Lane }> };
 }
 const proof = JSON.parse(readFileSync(new URL("../proof.json", import.meta.url), "utf8")) as Proof;
 const live = proof.v2.contracts;
@@ -63,10 +68,14 @@ const running2 = [
   ["drill's release registry", live.release_registry_DRILL!, v2.wasm.registry],
   ["follower A, after the rollback,", live.follower_A!, v2.wasm.account],
   ["follower B, which refused the bad release,", live.follower_B_strict!, v2.wasm.account],
-  ["pinned account C", live.pinned_C!, v2.wasm.account],
+  ["pinned account C, which never left 2.0.0,", live.pinned_C!, v2.wasm.account_2_0],
 ] as const;
 const code2 = await Promise.all(running2.map(([, id]) => executableOf(server, id)));
 running2.forEach(([name, , wasm], i) => check(`the ${name} runs the code in deployments.json`, code2[i] === wasm));
+
+const replays = Object.entries(proof.lab.replays);
+const shields = await Promise.all(replays.map(([, r]) => executableOf(server, r.shielded.account)));
+check(`the ${replays.length} accounts that the lab defended run the code in deployments.json`, replays.length === 12 && shields.every((s) => s === v2.wasm.account));
 
 // The council committed to these files before the releases ran anywhere.
 const sha256 = (path: string) => createHash("sha256").update(readFileSync(new URL(`../${path}`, import.meta.url))).digest("hex");
@@ -93,7 +102,10 @@ for (const [name, file, deployed] of builds) {
 
 // A `rejected` row never entered a ledger, so there is nothing to look up.
 type Sent = Row & { tx: string };
-const rows = [...proof.rows, ...proof.v2.rows].filter((r): r is Sent => r.tx !== undefined);
+const lab = replays.flatMap(([id, r]) =>
+  (["baseline", "shielded"] as const).flatMap((side) => r[side].steps.map((s, i): Row => ({ id: `${id}, ${side} ${i + 1}`, name: s.what, expect: s.result === "refused" ? "fail" : "ok", tx: s.tx }))),
+);
+const rows = [...proof.rows, ...proof.v2.rows, ...lab].filter((r): r is Sent => r.tx !== undefined);
 const outcome = async (r: Sent): Promise<string> => {
   const res = await fetch(`${HORIZON}/transactions/${r.tx}`, { signal: AbortSignal.timeout(20_000) });
   if (res.status === 404) return "not found (testnet resets now and then: run npm run demo)";

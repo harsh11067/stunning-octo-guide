@@ -1,6 +1,8 @@
-import { type PendingChange, type QueuedPayment, QuantaError, type RescueConfig, type ScheduledRelease } from "@quantaswitch/sdk";
+import { type PendingChange, type QueuedPayment, QuantaError, type RescueConfig, type ScheduledRelease, tripwireTag } from "@quantaswitch/sdk";
+import { Contract, StrKey, type rpc, xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it, vi } from "vitest";
 import { type Alert, Sentinel, type VaultChain, type VaultState, Watchtower, judge } from "../src/index.ts";
+import { Operators } from "../src/operators.ts";
 import { SqliteStore } from "../src/store.ts";
 
 const now = { secs: 1_800_000_000n, ledger: 1_000 };
@@ -128,6 +130,89 @@ describe("rules", () => {
   });
 });
 
+describe("version 3", () => {
+  const V = StrKey.encodeContract(new Uint8Array(32).fill(7));
+  const [keyHash, secret, other] = [1, 2, 3].map((n) => new Uint8Array(32).fill(n)) as [Uint8Array, Uint8Array, Uint8Array];
+  const trap = { id: 4, used: true, keyHash, tag: tripwireTag(V, keyHash, secret) };
+  const real = { id: 5, used: true, keyHash, tag: other };
+
+  it("opens a trap once somebody has used it, and only then", async () => {
+    const seen = (m: typeof trap, secrets: Uint8Array[]) => judge(vault({ id: V, mandates: [m] }), now, undefined, secrets);
+    expect(seen({ ...trap, used: false }, [secret])).toEqual([]);
+    expect(seen(trap, [other, secret])).toMatchObject([{ action: "trap", severity: "critical", trap: { mandate: 4, secret } }]);
+    // Without the secret it looks like any other key.
+    expect(seen(trap, [other])).toMatchObject([{ key: `agent:${V}:4`, severity: "warning" }]);
+    expect(seen(real, [secret])[0]!.action).toBeUndefined();
+
+    const { chain, store } = setup(vault({ id: V, mandates: [real, trap] }));
+    await new Sentinel(chain, store, { traps: { [V]: [secret] } }).reconcile();
+    expect(chain.trap.mock.calls).toEqual([[V, 4, secret]]);
+    expect(chain.freeze).not.toHaveBeenCalled();
+    expect(store.pendingAlerts().at(-1)!.text).toMatch(/^Sentinel: froze C.* ended all its hot keys\. Reason: .* planted as a trap/);
+  });
+  it("doesn't waste a freeze on what the shield holds back anyway", () => {
+    const theft = pay(1, STRANGER, 900n);
+    expect(actions(vault({ knownOnly: true, queue: [theft] }))).toEqual([]);
+    expect(actions(vault({ knownOnly: true, queue: [{ ...theft, confirmed: true }] }))).toEqual(["freeze"]);
+    // The owner's own payments aren't held, and known addresses aren't strange.
+    expect(judge(vault({ knownOnly: true, queue: [{ ...theft, tier: 2 }] }), now)[0]!.text).toContain("leaves at");
+    expect(judge(vault({ known: [STRANGER], queue: [theft] }), now)[0]!.severity).toBe("warning");
+  });
+  it("tells the customers of an exchange apart, and names calls to other contracts", () => {
+    const deposit = { ...pay(1, FRIEND, 5n, 2), kind: { tag: "TransferId", values: [77n] } } as QueuedPayment;
+    const [d] = judge(vault({ queue: [deposit] }), now);
+    expect([d!.severity, d!.text.includes("(customer number 77)")]).toEqual(["critical", true]);
+    const calls = { ...pay(1, FRIEND, 5n, 2), kind: { tag: "Execute" } } as QueuedPayment;
+    expect(judge(vault({ queue: [calls] }), now)[0]!.text).toContain("calls to other contracts");
+  });
+  it("reports a tripped breaker until it lets go", () => {
+    expect(judge(vault({ breaker: later }), now)[0]!.text).toContain("has frozen itself");
+    expect(judge(vault({ breaker: past }), now)).toEqual([]);
+  });
+});
+
+describe("two operators", () => {
+  const key = new Contract(StrKey.encodeContract(new Uint8Array(32).fill(7))).getFootprint();
+  type Seen = { at: number; value?: number; changed?: number };
+  const op = (s: Seen) =>
+    ({
+      getLatestLedger: async () => ({ sequence: s.at }),
+      getLedgerEntries: async () => ({ latestLedger: s.at, entries: s.value === undefined ? [] : [{ key, val: xdr.ScVal.scvU32(s.value), lastModifiedLedgerSeq: s.changed }] }),
+    }) as unknown as rpc.Server;
+  const differ = async (a: Seen, b: Seen) => {
+    const o = new Operators(["https://a.example/", "https://b.example/"], (url) => op(url.includes("//a") ? a : b));
+    await o.pick();
+    return (await o.compare([key])).length > 0;
+  };
+  it("can't both be right about an entry that both have had time to see", async () => {
+    expect(await differ({ at: 100, value: 1, changed: 90 }, { at: 101, value: 2, changed: 90 })).toBe(true);
+    // The payment isn't there for one of them, though it is older than its last ledger.
+    expect(await differ({ at: 100 }, { at: 100, value: 1, changed: 90 })).toBe(true);
+    expect(await differ({ at: 98 }, { at: 100, value: 1, changed: 90 })).toBe(true);
+  });
+  it("may be a few ledgers apart", async () => {
+    expect(await differ({ at: 100, value: 1, changed: 90 }, { at: 103, value: 1, changed: 90 })).toBe(false);
+    expect(await differ({ at: 100, value: 1, changed: 90 }, { at: 103, value: 2, changed: 102 })).toBe(false);
+    expect(await differ({ at: 100 }, { at: 103, value: 2, changed: 102 })).toBe(false);
+    // Deleted in the meantime: only the one ahead knows.
+    expect(await differ({ at: 103 }, { at: 100, value: 1, changed: 90 })).toBe(false);
+  });
+});
+
+describe("operators", () => {
+  const fake = (at: number | Error) => ({ getLatestLedger: async () => (at instanceof Error ? Promise.reject(at) : { sequence: at }), name: `${at}` }) as unknown as rpc.Server;
+  const of = (...at: (number | Error)[]) => new Operators(at.map((_, i) => `https://op${i}.example/`), (url) => fake(at[Number(url[10])]!));
+  it("goes with the one that is furthest ahead, and names the others' problems", async () => {
+    const o = of(100, new Error("down"), 120);
+    expect(await o.pick()).toEqual(["op0.example is 20 ledgers behind", "op1.example doesn't answer"]);
+    expect((o.server as unknown as { name: string }).name).toBe("120");
+  });
+  it("has nothing to say when they agree, and gives up when none answers", async () => {
+    expect(await of(100, 101).pick()).toEqual([]);
+    await expect(of(new Error("a"), new Error("b")).pick()).rejects.toThrow("no operator answers");
+  });
+});
+
 function setup(...states: VaultState[]) {
   const chain = {
     helper: ME,
@@ -136,6 +221,7 @@ function setup(...states: VaultState[]) {
     freeze: vi.fn(async (_: string) => "tx"),
     sweep: vi.fn(async (_: string, _t: string[]) => "tx"),
     pin: vi.fn(async (_: string) => "tx"),
+    trap: vi.fn(async (_: string, _m: number, _s: Uint8Array) => "tx"),
     extendTtl: vi.fn(async (_: string) => "tx"),
   } satisfies VaultChain;
   const store = new SqliteStore(":memory:");
@@ -212,6 +298,7 @@ it("delivers v1 alerts even when the Sentinel fails, and learns v2 accounts from
       tripped: async () => new Set(),
       sync: async () => "",
       extendTtl: async () => "",
+      lifetimes: async () => ({}),
     },
     store,
     [async (a) => void sent.push(a)],

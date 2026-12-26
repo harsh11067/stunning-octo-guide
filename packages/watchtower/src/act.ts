@@ -24,7 +24,7 @@ export async function act(
     } catch (e) {
       error = e;
       // The contract said no. Asking again won't change that.
-      if (e instanceof QuantaError && ["FreezeRateLimited", "Frozen", "NotHelper", "PolicyNotViolated", "NotFollowing"].includes(e.code)) break;
+      if (e instanceof QuantaError && ["FreezeRateLimited", "Frozen", "NotHelper", "PolicyNotViolated", "NotFollowing", "NotATripwire", "SessionNotFound"].includes(e.code)) break;
     }
   }
   const day = Math.floor(Date.now() / 86_400_000);

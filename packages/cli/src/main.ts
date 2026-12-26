@@ -12,12 +12,13 @@ import {
   type TxResult,
   WotsKey,
   readAccounts,
+  specs,
   signWith,
   toHex,
 } from "@quantaswitch/sdk";
 import { entropyToMnemonic, generateMnemonic, mnemonicToEntropy, validateMnemonic } from "@scure/bip39";
 import { wordlist } from "@scure/bip39/wordlists/english.js";
-import { Asset, Keypair, Networks, rpc } from "@stellar/stellar-sdk";
+import { Asset, Keypair, Networks, rpc, xdr } from "@stellar/stellar-sdk";
 import { Wallet } from "./wallet.ts";
 
 const HELP = `quanta: post-quantum accounts for Stellar (testnet)
@@ -120,6 +121,7 @@ async function open() {
   ]);
   if (!state) throw new Error(`${wallet.account} was not found. Testnet may have been reset.`);
   wallet.promote(state.pqHash);
+  if (wallet.rescue && wallet.rescue.pq === state.pqHash) wallet.rescued();
   return { wallet, qs, acct, state, lockdown: lockdown.tag, admin: wallet.adminSigner(state.phase, lockdown.tag) };
 }
 
@@ -245,10 +247,24 @@ async function main([cmd, a, b, c]: string[]) {
     }
     case "recover breakglass": {
       const { wallet, acct } = await open();
-      const old = breakGlassKey(need(process.env.BREAKGLASS_PHRASE, "BREAKGLASS_PHRASE").trim().replace(/\s+/g, " "));
+      const { qs } = acct;
       const next = wallet.nextPq();
-      const r = await acct.breakglassRotate(next, newBreakGlass(), signWith.breakGlass(old));
+      if (!wallet.rescue) {
+        const old = breakGlassKey(need(process.env.BREAKGLASS_PHRASE, "BREAKGLASS_PHRASE").trim().replace(/\s+/g, " "));
+        const { breakglass_root } = await acct.view<{ breakglass_root?: Uint8Array }>("config");
+        // Before signing, because even a refused signature uses the phrase up.
+        if (!breakglass_root || toHex(breakglass_root) !== toHex(old.root)) throw new Error("this phrase doesn't belong to the account's current sheet");
+        const args = specs.account.funcArgsToScVals("breakglass_rotate", { new_pq: next.ref, new_root: newBreakGlass(), pop: acct.prove(next) });
+        const { sequence } = await qs.server.getLatestLedger();
+        const call = await qs.authorize(acct.id, "breakglass_rotate", args, { signers: { [acct.id]: signWith.breakGlass(old) }, validFor: DAY });
+        wallet.rescue = { func: call.func.toXdr("base64"), auth: call.auth.map((e) => e.toXdr("base64")), until: sequence + DAY, pq: toHex(next.ref.pk_hash) };
+      } else console.log("The old phrase has signed already, so the same call is sent again. The new phrase is the one shown then.");
+      const signed = wallet.rescue!;
+      if ((await qs.server.getLatestLedger()).sequence > signed.until)
+        throw new Error("the signed rescue expired before it landed. Its phrase must not sign again: commit a new one with your ML-DSA key");
+      const r = await qs.submitter.submit({ func: xdr.HostFunction.fromXdr(signed.func, "base64"), auth: signed.auth.map((e) => xdr.SorobanAuthorizationEntry.fromXdr(e, "base64")) });
       wallet.promote(toHex(next.ref.pk_hash));
+      wallet.rescued();
       return done("new ML-DSA key installed. The old phrase is spent; keep the new one", r);
     }
     case "canary status": {

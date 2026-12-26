@@ -13,7 +13,7 @@ import {
   rpc,
   xdr,
 } from "@stellar/stellar-sdk";
-import { ACCOUNT_ERRORS, CANARY_ERRORS, type ErrorNames, QuantaError, parseError } from "./errors.ts";
+import { ACCOUNT_ERRORS, CANARY_ERRORS, type ErrorNames, OutcomeUnknown, QuantaError, parseError } from "./errors.ts";
 import type { PqKey, PqKeyRef, PqSignature, Signer } from "./keys.ts";
 import {
   ACCOUNT_SPEC,
@@ -396,8 +396,10 @@ export async function sendAndWait(
     if (attempt === 5) throw new Error("the network is busy, try again later");
     await new Promise((r) => setTimeout(r, 2_000));
   }
-  const res = await server.pollTransaction(hex(tx.hash()), { attempts: 60, sleepStrategy: () => 1_000 });
-  if (res.status === "NOT_FOUND") throw new Error(`transaction ${hex(tx.hash())} did not land`);
+  const res = await server.pollTransaction(hex(tx.hash()), { attempts: 60, sleepStrategy: () => 1_000 }).catch((e: unknown) => {
+    throw new OutcomeUnknown(`transaction ${hex(tx.hash())} was sent, but the node stopped answering`, { cause: e });
+  });
+  if (res.status === "NOT_FOUND") throw new OutcomeUnknown(`transaction ${hex(tx.hash())} did not land`);
   return res;
 }
 
@@ -407,7 +409,9 @@ export function txFailure(
   tx: Transaction,
   names: ErrorNames = ACCOUNT_ERRORS,
 ): QuantaError {
-  return parseError(`transaction ${hex(tx.hash())} failed`, res.diagnosticEventsXdr ?? [], names);
+  const e = parseError(`transaction ${hex(tx.hash())} failed`, res.diagnosticEventsXdr ?? [], names);
+  e.fee = resources(tx, res).fee;
+  return e;
 }
 
 export class QuantaAccount {

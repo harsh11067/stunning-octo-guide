@@ -1,4 +1,4 @@
-import { By, type QuantaSwitch, ReleaseRegistry, RescueAccount, toHex } from "@quantaswitch/sdk";
+import { type Breaker, By, type Mandate, type Shield, type QuantaSwitch, ReleaseRegistry, RescueAccount, toHex } from "@quantaswitch/sdk";
 import { Address, Contract, type Keypair, scValToNative } from "@stellar/stellar-sdk";
 import type { VaultChain, VaultState } from "./sentinel.ts";
 
@@ -30,6 +30,24 @@ export class RpcVaults implements VaultChain {
     return read.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
   }
 
+  /** What only version 3 has. Older accounts don't know these functions. */
+  async #newer(a: RescueAccount, queued: string[]): Promise<Partial<VaultState>> {
+    if (!(await a.code()).version.startsWith("3.")) return {};
+    const [shield, breaker, ids, knows] = await Promise.all([
+      a.view<Shield | undefined>("shield"),
+      a.view<Breaker>("breaker"),
+      a.view<number[]>("mandates"),
+      Promise.all(queued.map((to) => a.knows(to))),
+    ]);
+    const mandates = await Promise.all(ids.map(async (n) => ({ id: n, m: await a.view<Mandate | undefined>("mandate", { id: n }) })));
+    return {
+      known: queued.filter((_, i) => knows[i]),
+      knownOnly: shield?.known_only ?? false,
+      breaker: breaker.until,
+      mandates: mandates.flatMap(({ id, m }) => (m ? [{ id, used: m.used, keyHash: new Uint8Array(m.key_hash), tag: new Uint8Array(m.tag) }] : [])),
+    };
+  }
+
   async #vault(id: string): Promise<VaultState> {
     const a = new RescueAccount(this.#qs, id);
     type Raw = { new_pq: { pk_hash: Uint8Array }; ready: { secs: bigint; ledger: number } } | undefined;
@@ -50,6 +68,7 @@ export class RpcVaults implements VaultChain {
       if (next) release = { next, approvals: await registry.approvals(next.id, config.release_policy.auditors) };
     }
     return {
+      ...(await this.#newer(a, [...new Set(queue.map((q) => q.to))])),
       id,
       config,
       queue,
@@ -73,6 +92,9 @@ export class RpcVaults implements VaultChain {
   }
   async pin(account: string) {
     return (await new RescueAccount(this.#qs, account).pinIfPolicyViolated()).hash;
+  }
+  async trap(account: string, mandate: number, secret: Uint8Array) {
+    return (await new RescueAccount(this.#qs, account).tripWire(mandate, secret)).hash;
   }
   extendTtl(account: string) {
     return this.#extend(account);

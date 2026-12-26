@@ -166,14 +166,21 @@ struct Read1 {
 fn read(o: &Options) -> R<Read1> {
     let mut text = String::new();
     match o.input.as_deref() {
-        None | Some("-") => std::io::stdin()
-            .read_to_string(&mut text)
-            .map_err(|e| e.to_string())?,
-        Some(p) => {
-            text = fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?;
-            text.len()
+        None | Some("-") => {
+            let typed = std::io::stdin().is_terminal();
+            if typed {
+                eprintln!("Paste the request, then press Enter and Ctrl+D.");
+            }
+            std::io::stdin()
+                .read_to_string(&mut text)
+                .map_err(|e| e.to_string())?;
+            // A terminal keeps 4095 characters of a line and drops the rest.
+            if typed && text.lines().any(|l| l.len() >= 4095) {
+                return Err("the terminal has cut the line short. Save the request in a file and give its name".into());
+            }
         }
-    };
+        Some(p) => text = fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?,
+    }
     let raw = unbase64(&text)?;
     let passphrase = o.network.as_deref().unwrap_or(TESTNET);
     let entry = decode(&raw, &sha256(&[passphrase.as_bytes()]))?;
@@ -233,28 +240,31 @@ fn connect(rpc: &[String], alone: bool, spare: bool) -> R<Chain> {
     Chain::new(sources, alone)
 }
 
-fn print(r: &Read1) -> R<()> {
+fn report(r: &Read1) -> R<String> {
+    use std::fmt::Write;
     let e = envelope(&r.entry)?;
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
-    println!("\n  Account   {}", r.entry.account);
-    println!("  Signed by {}", r.signed_by);
-    match e.expires_at.checked_sub(now) {
-        Some(s) => println!("  Valid     for {} min {} s more", s / 60, s % 60),
-        None => println!("  Valid     no longer: it has expired"),
+    let mut t = format!(
+        "\n  Account   {}\n  Signed by {}\n",
+        r.entry.account, r.signed_by
+    );
+    t += &match e.expires_at.checked_sub(now) {
+        Some(s) => format!("  Valid     for {} min {} s more\n\n", s / 60, s % 60),
+        None => "  Valid     no longer: it has expired\n\n".into(),
+    };
+    for l in &r.report.lines {
+        let _ = writeln!(t, "  {l}");
     }
-    println!();
-    r.report.lines.iter().for_each(|l| println!("  {l}"));
-    println!();
+    t += "\n";
     for (_, name, why) in FLAGS.iter().filter(|f| r.report.flags & f.0 != 0) {
-        println!("  [{name}]  {why}");
+        let _ = writeln!(t, "  [{name}]  {why}");
     }
     for w in &r.report.warnings {
-        println!("  !! {w}");
+        let _ = writeln!(t, "  !! {w}");
     }
-    println!();
-    Ok(())
+    Ok(t)
 }
 
 /// Reading an address to its end is the only way to know it, so the end is
@@ -312,18 +322,19 @@ fn run() -> R<()> {
     let o = options()?;
     match o.command.as_str() {
         "keygen" => keygen(&o),
-        "inspect" => print(&read(&o)?),
+        "inspect" => {
+            println!("{}", report(&read(&o)?)?);
+            Ok(())
+        }
         "sign" => {
             let key = load_key(&o)?;
             let r = read(&o)?;
             if !o.unattended {
-                // stdout may be piped back into the app.
-                let shown = std::io::stdout().is_terminal();
-                if shown {
-                    print(&r)?;
-                } else {
+                // Only the co-signed request goes to stdout, so it can be kept in a file.
+                if !std::io::stderr().is_terminal() {
                     return Err("run it in a terminal, or with --unattended".into());
                 }
+                eprintln!("{}", report(&r)?);
             }
             match &r.wants {
                 None => return Err("this account has no verifier".into()),
