@@ -1,7 +1,7 @@
-19696 decisions, 801 allowed by the old code
+21336 decisions, 855 allowed by the old code
 no → yes   98
-yes → no   0
-other reason for a no   0
+yes → no   2
+other reason for a no   32
 storage readable both ways   true
   opened  armed: transfer 101, signed by Ed25519 (was UseQueue)
   opened  armed: transfer 101, signed by ML-DSA (was UseQueue)
@@ -13,4 +13,6 @@ storage readable both ways   true
   opened  armed: burn 101, signed by both keys (was UseQueue)
   opened  armed: transfer 1000000, signed by Ed25519 (was UseQueue)
   opened  armed: transfer 1000000, signed by ML-DSA (was UseQueue)
-report hash   621ef807146c553e0e05efeed48cfbbefb927bd93089a4dcb28ee63a7eb2b120
+  closed  frozen by guardians: execute, signed by both keys (now Frozen)
+  closed  contested: execute, signed by ML-DSA (now Frozen)
+report hash   589dbde29a66d68999b950c41fbdf754c3d9f7387e82db232cd740ecf2d201c2

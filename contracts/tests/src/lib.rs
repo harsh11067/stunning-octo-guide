@@ -589,6 +589,12 @@ pub fn register_canary(env: &Env, key: &Ed, token: &Address) -> Address {
     env.register(QuantumCanary, canary_args(env, key, token))
 }
 
+/// The code that ran as version 2 of the account. It is deployed on testnet, and
+/// upgrades start from it.
+pub fn account_2_0() -> std::vec::Vec<u8> {
+    include_bytes!("../fixtures/quanta_account_2_0_0.wasm").to_vec()
+}
+
 /// A contract compiled by `npm run contracts:build`. With `QUANTA_REBUILD` set it
 /// is compiled first, so that mutation testing also reaches the code that only
 /// runs as Wasm.

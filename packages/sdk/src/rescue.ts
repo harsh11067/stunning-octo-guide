@@ -2,9 +2,10 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { Address, Keypair, type xdr } from "@stellar/stellar-sdk";
 import { concat, utf8 } from "./bytes.ts";
-import { type AuthorizedCall, type CallOptions, type ForeignSigner, type QuantaSwitch, type TxResult, specs, transferArgs, unwrap } from "./client.ts";
+import { type AuthorizedCall, type CallOptions, type ForeignSigner, type QuantaSwitch, type TxResult, authorizer, specs, transferArgs, unwrap } from "./client.ts";
 import { type ErrorNames, RESCUE_ERRORS, RESCUE_FACTORY_ERRORS } from "./errors.ts";
 import { PqKey, type PqKeyRef, type PqSignature, type QuantaSig } from "./keys.ts";
+import { type Bound, type Breaker, type Mandate, type MandateParams, type Plan, type PlanCall, type Shield, type Verifier, agentKey, coSigned } from "./shield.ts";
 import type { WotsKey } from "./wots.ts";
 
 // ---- signatures -------------------------------------------------------------
@@ -54,6 +55,15 @@ export const rescueKey = {
     sign: (m) => ({
       tag: "Session",
       values: [id, key instanceof PqKey ? { tag: "MlDsa", values: [key.sign(m, RESCUE_CONTEXT)] } : { tag: "Ed25519", values: [key.sign(m)] }],
+    }),
+  }),
+  /** An agent's key. The account learns which key it is by its first use. */
+  mandate: (id: number, key: Keypair | PqKey): RescueKey => ({
+    epoch: "classical",
+    by: By.anyone,
+    sign: (m) => ({
+      tag: "Mandate",
+      values: [id, agentKey(key), key instanceof PqKey ? { tag: "MlDsa", values: [key.sign(m, RESCUE_CONTEXT)] } : { tag: "Ed25519", values: [key.sign(m)] }],
     }),
   }),
   breakGlass: (sheet: WotsKey): RescueKey => ({
@@ -159,14 +169,17 @@ export type Change =
   | { tag: "Helpers"; values: [Helper[]] }
   | { tag: "ReleasePolicy"; values: [ReleasePolicy] }
   | { tag: "Follow"; values: [Ring] }
-  | { tag: "TwoKeys"; values: [boolean] };
+  | { tag: "TwoKeys"; values: [boolean] }
+  | { tag: "Shield"; values: [Shield] }
+  | { tag: "Mandate"; values: [MandateParams] };
 
 export interface QueuedPayment {
   id: bigint;
   token: string;
   to: string;
   amount: bigint;
-  kind: { tag: "Transfer" } | { tag: "Approve"; values: [number] };
+  /** `TransferId`: `to` with this number behind it. `Execute`: see `plan(id)`. */
+  kind: { tag: "Transfer" } | { tag: "Approve"; values: [number] } | { tag: "TransferId"; values: [bigint] } | { tag: "Execute" };
   tier: number;
   ready: When;
   expires: When;
@@ -236,12 +249,16 @@ export interface RescueCall {
   validFor?: number;
   /** Other accounts that must authorize the same call. */
   signers?: CallOptions["signers"];
+  /** Asked for its signature after ours. */
+  verifier?: Verifier;
 }
 
 export class RescueAccount {
   readonly qs: QuantaSwitch;
   readonly id: string;
   readonly #tokens: Set<string>;
+  /** Asked about every request, if the account has one. */
+  verifier?: Verifier;
 
   /** `tokens` lets errors of a token be told from errors of the account. */
   constructor(qs: QuantaSwitch, id: string, tokens: string[] = []) {
@@ -261,6 +278,14 @@ export class RescueAccount {
   pending = (): Promise<PendingChange[]> => this.view("pending");
   atRiskNow = (): Promise<Cap[]> => this.view("at_risk_now");
   stage = (): Promise<Stage> => this.view("security_stage");
+  /** Version 3. Older accounts don't have these. */
+  shield = (): Promise<Shield | undefined> => this.view<Shield | null>("shield").then((s) => s ?? undefined);
+  breaker = (): Promise<Breaker> => this.view("breaker");
+  probation = (): Promise<When | undefined> => this.view<When | null>("probation").then((s) => s ?? undefined);
+  knows = (who: string): Promise<boolean> => this.view("knows", { who });
+  plan = (id: bigint): Promise<Plan | undefined> => this.view<Plan | null>("plan", { id }).then((s) => s ?? undefined);
+  mandates = (): Promise<number[]> => this.view("mandates");
+  mandate = (id: number): Promise<Mandate | undefined> => this.view<Mandate | null>("mandate", { id }).then((s) => s ?? undefined);
   code = (): Promise<{ mode: CodeMode; wasm?: Uint8Array; version: string }> => this.view("code");
 
   prove(key: PqKey): PqSignature {
@@ -283,7 +308,14 @@ export class RescueAccount {
   async sign(contract: string, fn: string, args: xdr.ScVal[], key: RescueKey, o: RescueCall = {}): Promise<AuthorizedCall> {
     const outside = contract !== this.id;
     const envelope = await this.seal(key, o.validFor ?? (key.epoch === "none" ? MAX_VALIDITY.breakGlass - 3_600 : outside ? 100 : 300));
-    return this.qs.authorize(contract, fn, args, { signers: { ...o.signers, [this.id]: sealWith(key, envelope) } }, this.names);
+    const call = await this.qs.authorize(contract, fn, args, { signers: { ...o.signers, [this.id]: sealWith(key, envelope) } }, this.names);
+    return this.#second(call, o.verifier ?? this.verifier);
+  }
+
+  /** The verifier's word on the part that this account signs. */
+  async #second(call: AuthorizedCall, ask?: Verifier): Promise<AuthorizedCall> {
+    if (!ask) return call;
+    return { ...call, auth: await Promise.all(call.auth.map((e) => (authorizer(e) === this.id ? coSigned(e, ask) : e))) };
   }
 
   /** The same for a call that is refused before it asks for a signature. */
@@ -310,6 +342,20 @@ export class RescueAccount {
   async queueTransfer(token: string, to: string, amount: bigint, key: RescueKey): Promise<TxResult & { id: bigint }> {
     const r = await this.call("queue_transfer", { by: key.by, token, to, amount }, key);
     return { ...r, id: unwrap(specs.rescue.funcResToNative("queue_transfer", r.value!)) as bigint };
+  }
+  /** A payment to one customer of `to`, such as an exchange deposit. Needs the owner's key. */
+  async queueTransferId(token: string, to: string, number: bigint, amount: bigint, key: RescueKey): Promise<TxResult & { id: bigint }> {
+    const r = await this.call("queue_transfer_id", { by: key.by, token, to, number, amount }, key);
+    return { ...r, id: unwrap(specs.rescue.funcResToNative("queue_transfer_id", r.value!)) as bigint };
+  }
+  /** Uses other contracts now. The account checks its balances afterwards, and undoes everything if a bound is broken. */
+  execute(calls: PlanCall[], bounds: Bound[], key: RescueKey, o: RescueCall = {}): Promise<TxResult> {
+    return this.call("execute", { calls, bounds }, key, { validFor: 100, ...o });
+  }
+  /** The same after a public delay, for more than the instant budget allows. */
+  async queueExecute(calls: PlanCall[], bounds: Bound[], key: RescueKey, o?: RescueCall): Promise<TxResult & { id: bigint }> {
+    const r = await this.call("queue_execute", { calls, bounds }, key, o);
+    return { ...r, id: unwrap(specs.rescue.funcResToNative("queue_execute", r.value!)) as bigint };
   }
   /** Agrees to a payment that another key started. */
   confirm(id: bigint, key: RescueKey): Promise<TxResult> {
@@ -355,6 +401,13 @@ export class RescueAccount {
   /** Permissionless once the delay is over. */
   applyPending(id: bigint): Promise<TxResult> {
     return this.outside("apply_pending", { id });
+  }
+  /** Permissionless: shows that mandate `id` was a trap, and freezes the account. */
+  tripWire(id: number, secret: Uint8Array): Promise<TxResult> {
+    return this.outside("trip_wire", { id, secret });
+  }
+  revokeMandate(id: number, key: RescueKey): Promise<TxResult> {
+    return this.call("revoke_mandate", { id }, key);
   }
   pin(key: RescueKey): Promise<TxResult> {
     return this.call("pin", { by: key.by }, key);

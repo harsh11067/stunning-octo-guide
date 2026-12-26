@@ -61,8 +61,8 @@ const running2 = [
   ["vault in two-key mode", live.example_two_keys!, v2.wasm.account],
   ["example vault", live.example_vault!, v2.wasm.account],
   ["drill's release registry", live.release_registry_DRILL!, v2.wasm.registry],
-  ["follower A, after the rollback,", live.follower_A!, v2.wasm.drill_2_1],
-  ["follower B, which refused the bad release,", live.follower_B_strict!, v2.wasm.drill_2_1],
+  ["follower A, after the rollback,", live.follower_A!, v2.wasm.account],
+  ["follower B, which refused the bad release,", live.follower_B_strict!, v2.wasm.account],
   ["pinned account C", live.pinned_C!, v2.wasm.account],
 ] as const;
 const code2 = await Promise.all(running2.map(([, id]) => executableOf(server, id)));
@@ -72,7 +72,7 @@ running2.forEach(([name, , wasm], i) => check(`the ${name} runs the code in depl
 const sha256 = (path: string) => createHash("sha256").update(readFileSync(new URL(`../${path}`, import.meta.url))).digest("hex");
 const registry = new ReleaseRegistry(qs, live.release_registry_DRILL!);
 const releases = await Promise.all(Array.from({ length: await registry.count() }, (_, i) => registry.release(i + 1)));
-for (const version of ["2.1.0", "2.2.0-drill"]) {
+for (const version of ["3.0.0", "3.1.0-drill"]) {
   const meta = releases.find((r) => r?.meta.version === version)?.meta;
   const same = meta !== undefined && toHex(meta.dar_report_hash) === sha256(`releases/${version}/dar.json`) && toHex(meta.spec_diff_hash) === sha256(`releases/${version}/interface.diff`);
   check(`release ${version}: the dossier in releases/ has the hashes on chain`, same);

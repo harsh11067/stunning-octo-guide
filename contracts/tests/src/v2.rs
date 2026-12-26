@@ -4,8 +4,9 @@
 use crate::{sha256, to_vec, wasm, By as V1, CallResult, Ed, Pq, World, Wots};
 use quanta_account_v2::{
     shared_v2::{can, envelope, Cap, CodeMode, GuardianSet, Helper, InitV2, ReleasePolicy, Tier},
-    Approver, By, Change, QuantaAccountV2, QuantaAccountV2Args, QuantaAccountV2Client, QuantaSig,
-    QuantaSigV2, SessionKey, SessionParams, SessionSig,
+    witness_message, Approver, By, Change, QuantaAccountV2, QuantaAccountV2Args,
+    QuantaAccountV2Client, QuantaSig, QuantaSigV2, Seen, SessionKey, SessionParams, SessionSig,
+    WITNESS_CONTEXT,
 };
 use soroban_sdk::{
     auth::Context,
@@ -33,6 +34,10 @@ pub enum K<'a> {
     S(u32, &'a Ed),
     Sp(u32, &'a Pq),
     B(&'a Wots),
+    /// A mandate, by its id and key.
+    M(u32, &'a Ed),
+    /// One of the others, and the verifier's word with these flags.
+    W(&'a K<'a>, &'a Pq, u32),
 }
 
 pub struct V2 {
@@ -145,9 +150,13 @@ impl V2 {
     /// A fresh signature for the current epoch, valid for a minute.
     pub fn sign(&self, k: K, payload: &[u8; 32]) -> QuantaSigV2 {
         let cfg = self.client().config();
-        let epoch = match k {
-            K::C(_) | K::S(..) | K::Sp(..) => cfg.classical_epoch,
-            K::P(_) | K::Cp(..) => cfg.owner_epoch,
+        let inner = match k {
+            K::W(k, ..) => *k,
+            k => k,
+        };
+        let epoch = match inner {
+            K::C(_) | K::S(..) | K::Sp(..) | K::M(..) => cfg.classical_epoch,
+            K::P(_) | K::Cp(..) | K::W(..) => cfg.owner_epoch,
             K::B(_) => 0,
         };
         self.sign_as(k, payload, epoch, self.now() + 60)
@@ -156,19 +165,32 @@ impl V2 {
     pub fn sign_as(&self, k: K, payload: &[u8; 32], epoch: u32, expires_at: u64) -> QuantaSigV2 {
         let env = &self.env;
         let m = envelope::message(env, payload, epoch, expires_at).to_array();
-        let pq = |k: &Pq| k.sign(env, &m, envelope::CONTEXT);
-        let inner = match k {
-            K::C(k) => QuantaSig::Classical(k.sign(env, &m)),
-            K::P(k) => QuantaSig::Pq(pq(k)),
-            K::Cp(c, p) => QuantaSig::Hybrid(c.sign(env, &m), pq(p)),
-            K::S(id, k) => QuantaSig::Session(id, SessionSig::Ed25519(k.sign(env, &m))),
-            K::Sp(id, k) => QuantaSig::Session(id, SessionSig::MlDsa(pq(k))),
-            K::B(w) => QuantaSig::BreakGlass(w.sign(env, &m)),
-        };
         QuantaSigV2 {
             epoch,
             expires_at,
-            inner,
+            inner: self.inner(k, &m),
+        }
+    }
+
+    fn inner(&self, k: K, m: &[u8; 32]) -> QuantaSig {
+        let env = &self.env;
+        let pq = |k: &Pq| k.sign(env, m, envelope::CONTEXT);
+        match k {
+            K::C(k) => QuantaSig::Classical(k.sign(env, m)),
+            K::P(k) => QuantaSig::Pq(pq(k)),
+            K::Cp(c, p) => QuantaSig::Hybrid(c.sign(env, m), pq(p)),
+            K::S(id, k) => QuantaSig::Session(id, SessionSig::Ed25519(k.sign(env, m))),
+            K::Sp(id, k) => QuantaSig::Session(id, SessionSig::MlDsa(pq(k))),
+            K::B(w) => QuantaSig::BreakGlass(w.sign(env, m)),
+            K::M(id, k) => {
+                let key = SessionKey::Ed25519(k.pk(env));
+                QuantaSig::Mandate(id, key, SessionSig::Ed25519(k.sign(env, m)))
+            }
+            K::W(k, w, flags) => {
+                let seen = witness_message(env, m, flags).to_array();
+                let sig = w.sign(env, &seen, WITNESS_CONTEXT);
+                QuantaSig::Witnessed(vec![env, self.inner(*k, m)], Seen { flags, sig })
+            }
         }
     }
 

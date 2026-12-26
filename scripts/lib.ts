@@ -28,8 +28,11 @@ export const WASM_V2 = {
   registry: "target/wasm/release_registry.wasm",
   incidents: "target/wasm/incident_registry.wasm",
   lifeboat: "target/wasm/lifeboat.wasm",
-  drill_2_1: "target/wasm/drill/quanta_account_v2_1.wasm",
+  /** What every account ran before version 3. The demo updates one of these. */
+  account_2_0: "contracts/tests/fixtures/quanta_account_2_0_0.wasm",
   drill_evil: "target/wasm/drill/quanta_account_v2_evil.wasm",
+  /** A market that cheats when it is told to, for the Replay Lab. */
+  drill_market: "target/wasm/drill_market.wasm",
 } as const;
 export type WasmV2 = keyof typeof WASM_V2;
 export interface DeploymentsV2 {

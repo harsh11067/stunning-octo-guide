@@ -1,0 +1,18 @@
+[package]
+name = "qs-verify"
+description = "The second pair of eyes: decodes what an account is asked to do, by itself, and co-signs it"
+version = "3.0.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# No dependency on the contracts, the SDK or anything from npm. What this
+# program shares with them is the network's format and nothing else.
+[dependencies]
+stellar-xdr = { version = "=30.0.0", default-features = false, features = ["std", "alloc", "base64"] }
+ml-dsa = { workspace = true }
+ed25519-dalek = { workspace = true }
+sha2 = "0.10"
+getrandom = "0.3"
+serde_json = "1"
+ureq = { version = "3", features = ["json"] }

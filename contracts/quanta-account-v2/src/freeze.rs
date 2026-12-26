@@ -1,7 +1,7 @@
 //! Stopping money from leaving: freezes, and accounts two parties fight over.
 
 use crate::{
-    events,
+    events, shield,
     state::{self, Config, Freeze},
     QuantaError,
 };
@@ -26,14 +26,14 @@ fn frozen(env: &Env, cfg: &Config) -> bool {
 
 /// Nothing may leave the account, except to the haven.
 pub fn active(env: &Env, cfg: &Config) -> bool {
-    frozen(env, cfg) || contested(env, cfg)
+    frozen(env, cfg) || contested(env, cfg) || shield::tripped(env)
 }
 
 pub fn ensure_open(env: &Env, cfg: &Config) -> Result<(), QuantaError> {
     if contested(env, cfg) {
         return Err(QuantaError::Contested);
     }
-    if frozen(env, cfg) {
+    if frozen(env, cfg) || shield::tripped(env) {
         return Err(QuantaError::Frozen);
     }
     Ok(())
@@ -57,6 +57,15 @@ pub fn strong(env: &Env, cfg: &mut Config, tier: Tier) {
         return;
     }
     install(env, cfg, tier, days, None);
+}
+
+/// Somebody used a key that nobody was meant to use. As good as a quorum's
+/// word: anyone may now carry the money to the haven.
+pub fn tripwire(env: &Env, cfg: &mut Config) -> When {
+    if !(frozen(env, cfg) && cfg.freeze.tier >= Tier::Guardians) {
+        install(env, cfg, Tier::Guardians, 1, None);
+    }
+    cfg.freeze.until.clone()
 }
 
 /// Freezes for a day on the word of a hot key, a helper or one guardian. They
@@ -85,20 +94,23 @@ fn install(env: &Env, cfg: &mut Config, tier: Tier, days: u64, who: Option<Addre
     cfg.freeze = Freeze {
         tier,
         until,
-        // An hour of a 24-hour day.
-        liftable: When::after(env, cfg.day_secs.div_ceil(24)),
+        liftable: When::after(env, cfg.hour()),
     };
 }
 
 pub fn lift(env: &Env, cfg: &mut Config, tier: Tier) -> Result<(), QuantaError> {
-    if !frozen(env, cfg) {
+    let tripped = shield::tripped(env);
+    if !frozen(env, cfg) && !tripped {
         return Err(QuantaError::NotFrozen);
     }
-    if tier < cfg.freeze.tier {
+    if frozen(env, cfg) && tier < cfg.freeze.tier {
         return Err(QuantaError::TierTooLow);
     }
-    if !cfg.freeze.liftable.reached(env) {
+    if frozen(env, cfg) && !cfg.freeze.liftable.reached(env) {
         return Err(QuantaError::UnfreezeNotReady);
+    }
+    if tripped {
+        shield::reset(env)?;
     }
     cfg.freeze = Freeze::NONE;
     events::Unfrozen { by: tier }.publish(env);

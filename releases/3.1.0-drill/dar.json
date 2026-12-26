@@ -1,7 +1,10 @@
 {
-  "allowToDeny": [],
-  "allowedByOld": 801,
-  "decisions": 19696,
+  "allowToDeny": [
+    "frozen by guardians: execute, signed by both keys (now Frozen)",
+    "contested: execute, signed by ML-DSA (now Frozen)"
+  ],
+  "allowedByOld": 855,
+  "decisions": 21336,
   "denyToAllow": [
     "armed: transfer 101, signed by Ed25519 (was UseQueue)",
     "armed: transfer 101, signed by ML-DSA (was UseQueue)",
@@ -102,9 +105,16 @@
     "signatures voided: transfer of a token without a budget, signed by ML-DSA (was UseQueue)",
     "signatures voided: transfer of a token without a budget, signed by both keys (was UseQueue)"
   ],
-  "new": "fb73aad7ca3abdc0168ad49265035e2a0d557962b1851575055ce9f64247d492",
+  "new": "ab3b39ba46632655469d3fc9a16594824b4fb880b57fe6c3c9caed596645f324",
   "old": "9aa4c20c772339f8a8735a05ab21f26cb2f82c2df7f780e300eb23d25586906c",
-  "otherReason": {},
+  "otherReason": {
+    "BreakGlassScope → Frozen": 10,
+    "Error(Context, InvalidAction) → SessionNotFound": 8,
+    "InsufficientSignature → Frozen": 5,
+    "NoClassicalKey → Frozen": 4,
+    "PqKeyMismatch → Frozen": 2,
+    "SessionScope → Frozen": 3
+  },
   "rollbackSafe": true,
   "states": [
     "armed",

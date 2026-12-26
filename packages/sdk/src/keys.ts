@@ -88,7 +88,10 @@ export type QuantaSig =
   | { tag: "Pq"; values: [PqSignature] }
   | { tag: "Hybrid"; values: [Uint8Array, PqSignature] }
   | { tag: "Session"; values: [number, SessionSignature] }
-  | { tag: "BreakGlass"; values: [WotsSignature] };
+  | { tag: "BreakGlass"; values: [WotsSignature] }
+  // Version 3 of the account only.
+  | { tag: "Mandate"; values: [number, { tag: "Ed25519"; values: [Uint8Array] } | { tag: "MlDsa"; values: [PqKeyRef] }, SessionSignature] }
+  | { tag: "Witnessed"; values: [QuantaSig[], { flags: number; sig: PqSignature }] };
 
 /** Signs a 32-byte Soroban authorization payload. */
 export type Signer = (payload: Uint8Array) => QuantaSig | Promise<QuantaSig>;

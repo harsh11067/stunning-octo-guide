@@ -58,4 +58,28 @@ pub enum QuantaError {
     NotAllowedForTier = 55,
     /// The account asks for two different keys, and only one has agreed.
     NotConfirmed = 56,
+    // ---- the shield ----
+    /// Another contract can be called only through `execute`, under bounds.
+    ViaExecute = 57,
+    /// Never paid before. The first payment to an address waits in public.
+    NewDestination = 58,
+    /// An allowance, or a burn. Neither is signed for directly.
+    ApproveDenied = 59,
+    /// The independent verifier has not signed this.
+    WitnessMissing = 60,
+    /// The verifier signed, but saw less than what this really does.
+    WitnessFlags = 61,
+    /// More left the account, or less arrived, than was signed for.
+    EffectBound = 62,
+    /// `execute` never makes this kind of call.
+    CallDenied = 63,
+    /// Outside what the mandate was given for.
+    MandateExceeded = 64,
+    /// Every mandate rests for a moment after its very first use.
+    Paused = 65,
+    NotATripwire = 66,
+    /// A recovered account can't be loosened for a while.
+    OnProbation = 67,
+    /// A guardian's code is no longer the code that was agreed to.
+    GuardianChanged = 68,
 }

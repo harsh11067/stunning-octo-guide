@@ -10,8 +10,7 @@ crate-type = ["cdylib", "rlib"]
 doctest = false
 
 [features]
-# Builds for the Release Guard drill. Never part of a real release.
-release-2-1 = []
+# A broken build for the Release Guard drill. Never part of a real release.
 drill-evil = []
 
 [dependencies]

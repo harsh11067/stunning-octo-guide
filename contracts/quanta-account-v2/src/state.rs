@@ -1,7 +1,7 @@
 use crate::Lockdown;
 use quanta_shared::{Phase, PqKeyRef, PqSig, WotsSig};
 use quanta_shared_v2::{Cap, CodeMode, GuardianSet, Helper, ReleasePolicy, Ring, Tier, When, DAY};
-use soroban_sdk::{contracttype, Address, BytesN, Env, Vec};
+use soroban_sdk::{contracttype, Address, BytesN, Env, Symbol, Val, Vec};
 
 const LEDGERS: u32 = 17_280;
 const TTL_THRESHOLD: u32 = 30 * LEDGERS;
@@ -22,6 +22,17 @@ pub enum Key {
     /// Earliest next freeze by this address. The account's own address stands
     /// for its Ed25519 key.
     NextFreeze(Address),
+    Shield,
+    Breaker,
+    Probation,
+    LiveMandates,
+    Mandate(u32),
+    /// An address that a colder key has paid before.
+    Paid(Address),
+    /// The same for an `M…` address: the account and the number.
+    PaidId(Address, u64),
+    /// The calls behind a queued item.
+    Plan(u64),
 }
 
 #[contracttype]
@@ -65,6 +76,9 @@ pub struct Config {
 impl Config {
     pub fn days(&self, n: u64) -> u64 {
         self.day_secs * n
+    }
+    pub fn hour(&self) -> u64 {
+        self.day_secs.div_ceil(24)
     }
     pub fn take_id(&mut self) -> u64 {
         self.next_id += 1;
@@ -111,6 +125,19 @@ pub enum QuantaSig {
     Hybrid(BytesN<64>, PqSig),
     Session(u32, SessionSig),
     BreakGlass(WotsSig),
+    /// The id, the key (the account stores only its hash) and its signature.
+    Mandate(u32, SessionKey, SessionSig),
+    /// Exactly one of the others, and the independent verifier's word on it.
+    Witnessed(Vec<QuantaSig>, Seen),
+}
+
+/// What the verifier signed: that it read this very request, and which kinds
+/// of danger it found in it.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Seen {
+    pub flags: u32,
+    pub sig: PqSig,
 }
 
 /// Who asks for a rescue action. `Classical` and `Owner` need this account's
@@ -180,6 +207,11 @@ pub enum QueueKind {
     Transfer,
     /// Expiration ledger of the allowance.
     Approve(u32),
+    /// To the `M…` address made of `to` and this number.
+    TransferId(u64),
+    /// See `plan`. `token` and `amount` are its largest outflow, `to` is the
+    /// first contract it calls.
+    Execute,
 }
 
 /// A payment waiting in public.
@@ -201,6 +233,8 @@ pub struct Queued {
 
 /// Everything about an account that can be changed after its birth.
 #[contracttype]
+// Every variant is a few handles; a box would only cost bytes of code.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Change {
     Haven(Address),
@@ -218,6 +252,170 @@ pub enum Change {
     Follow(Ring),
     UnpinTo(BytesN<32>),
     TwoKeys(bool),
+    Shield(Shield),
+    Mandate(MandateParams),
+}
+
+/// What the account itself insists on, whoever signs. Without a shield it
+/// behaves exactly like version 2.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Shield {
+    /// Pays at once only where it has paid before, and calls other contracts
+    /// only through `execute`.
+    pub known_only: bool,
+    /// Freezes once this share of a day's budget has left. 0: never.
+    pub trip_percent: u32,
+    /// Freezes at this many payments within an hour. 0: never.
+    pub trip_count: u32,
+    /// At most one.
+    pub witness: Vec<Witness>,
+    /// A recovery first brings the money to the haven, and the new key is on
+    /// probation.
+    pub landing: bool,
+    /// The code each contract guardian is expected to run.
+    pub guardian_code: Vec<GuardianCode>,
+}
+
+/// A second program, built separately, that has to read a request too.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Witness {
+    pub key: PqKeyRef,
+    /// The dangers it has to be asked about: see `flag`.
+    pub flags: u32,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuardianCode {
+    pub commitment: BytesN<32>,
+    pub wasm: BytesN<32>,
+}
+
+/// Bits of [`Witness::flags`] and [`Seen::flags`].
+pub mod flag {
+    /// Money for an address this account has never paid.
+    pub const NEW_PAYEE: u32 = 1;
+    /// More than the instant budget, so it goes to the queue.
+    pub const LARGE: u32 = 2;
+    pub const APPROVE: u32 = 4;
+    /// Calls to other contracts.
+    pub const CALLS: u32 = 8;
+    /// Changes who controls the account, or how.
+    pub const SETTINGS: u32 = 16;
+    /// Changes the program the account runs.
+    pub const CODE: u32 = 32;
+    pub const ALL: u32 = 63;
+}
+
+/// The self-tripping freeze. Kept apart from [`Config`], because a call that
+/// loaded the configuration before `__check_auth` ran would undo it.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Breaker {
+    pub payments: u32,
+    pub resets: When,
+    pub until: When,
+    pub liftable: When,
+}
+
+impl Breaker {
+    pub const NONE: Breaker = Breaker {
+        payments: 0,
+        resets: When::PAST,
+        until: When::PAST,
+        liftable: When::PAST,
+    };
+}
+
+/// One call to make, and what it may do in this account's name further down.
+#[contracttype]
+#[derive(Clone)]
+pub struct Call {
+    pub contract: Address,
+    pub func: Symbol,
+    pub args: Vec<Val>,
+    pub grants: Vec<Grant>,
+}
+
+#[contracttype]
+#[derive(Clone)]
+pub struct Grant {
+    pub contract: Address,
+    pub func: Symbol,
+    pub args: Vec<Val>,
+    pub grants: Vec<Grant>,
+}
+
+/// `after - before >= min_change`, checked on the real balance. Negative: what
+/// may leave at most. Positive: what has to arrive.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Bound {
+    pub asset: Address,
+    pub min_change: i128,
+}
+
+#[contracttype]
+#[derive(Clone)]
+pub struct Plan {
+    pub calls: Vec<Call>,
+    pub bounds: Vec<Bound>,
+}
+
+/// A key for an agent, with a purpose. Or a trap that looks like one.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MandateParams {
+    /// `sha256("QSMK" ‖ xdr(account) ‖ xdr(key))`: what key it is stays hidden
+    /// until it is used.
+    pub key_hash: BytesN<32>,
+    /// Random, or `sha256("QSHK" ‖ xdr(account) ‖ key_hash ‖ secret)`. Nobody
+    /// but the owner can tell which.
+    pub tag: BytesN<32>,
+    /// Hash of the purpose in words.
+    pub purpose: BytesN<32>,
+    /// Empty: anyone, within `limits`.
+    pub payees: Vec<Address>,
+    /// What it may call through `execute`.
+    pub calls: Vec<Allowed>,
+    pub limits: Vec<Allowance>,
+    pub ttl_secs: u64,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Allowed {
+    pub contract: Address,
+    pub func: Symbol,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Allowance {
+    pub token: Address,
+    pub per_day: i128,
+    /// The most in one payment.
+    pub each: i128,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Mandate {
+    pub key_hash: BytesN<32>,
+    pub tag: BytesN<32>,
+    pub purpose: BytesN<32>,
+    pub payees: Vec<Address>,
+    pub calls: Vec<Allowed>,
+    pub limits: Vec<Budget>,
+    /// The most in one payment, in the order of `limits`.
+    pub each: Vec<i128>,
+    /// Unix seconds.
+    pub expires_at: u64,
+    pub used: bool,
+    /// End of the pause after the first use.
+    pub rested: When,
 }
 
 #[contracttype]
@@ -344,8 +542,10 @@ pub fn set_live_sessions(env: &Env, ids: &Vec<u32>) {
     env.storage().instance().set(&Key::LiveSessions, ids);
 }
 
+/// Ends every session and every mandate.
 pub fn clear_sessions(env: &Env) {
     env.storage().instance().remove(&Key::LiveSessions);
+    env.storage().instance().remove(&Key::LiveMandates);
 }
 
 pub fn next_session_id(env: &Env) -> u32 {
@@ -364,4 +564,100 @@ pub fn session(env: &Env, id: u32) -> Option<Session> {
 
 pub fn set_session(env: &Env, id: u32, s: &Session) {
     persist(env, &Key::Session(id), s);
+}
+
+pub fn shield(env: &Env) -> Option<Shield> {
+    env.storage().instance().get(&Key::Shield)
+}
+
+pub fn set_shield(env: &Env, s: &Shield) {
+    env.storage().instance().set(&Key::Shield, s);
+}
+
+pub fn breaker(env: &Env) -> Breaker {
+    let b: Option<Breaker> = env.storage().instance().get(&Key::Breaker);
+    b.unwrap_or(Breaker::NONE)
+}
+
+pub fn set_breaker(env: &Env, b: &Breaker) {
+    env.storage().instance().set(&Key::Breaker, b);
+}
+
+pub fn probation(env: &Env) -> Option<When> {
+    let w: Option<When> = env.storage().instance().get(&Key::Probation);
+    w.filter(|w| !w.reached(env))
+}
+
+pub fn set_probation(env: &Env, until: Option<When>) {
+    let s = env.storage().instance();
+    match until {
+        Some(w) => s.set(&Key::Probation, &w),
+        None => s.remove(&Key::Probation),
+    }
+}
+
+pub fn paid(env: &Env, who: &Address) -> bool {
+    env.storage().persistent().has(&Key::Paid(who.clone()))
+}
+
+pub fn set_paid(env: &Env, who: &Address) {
+    persist(env, &Key::Paid(who.clone()), &());
+}
+
+pub fn paid_id(env: &Env, who: &Address, id: u64) -> bool {
+    env.storage()
+        .persistent()
+        .has(&Key::PaidId(who.clone(), id))
+}
+
+pub fn set_paid_id(env: &Env, who: &Address, id: u64) {
+    persist(env, &Key::PaidId(who.clone(), id), &());
+}
+
+pub fn forget_paid(env: &Env, who: &Address) {
+    env.storage().persistent().remove(&Key::Paid(who.clone()));
+}
+
+pub fn plan(env: &Env, id: u64) -> Option<Plan> {
+    env.storage().persistent().get(&Key::Plan(id))
+}
+
+pub fn set_plan(env: &Env, id: u64, p: &Plan) {
+    persist(env, &Key::Plan(id), p);
+}
+
+pub fn drop_plan(env: &Env, id: u64) {
+    env.storage().persistent().remove(&Key::Plan(id));
+}
+
+/// Like [`live_sessions`].
+pub fn live_mandates(env: &Env) -> Vec<u32> {
+    env.storage()
+        .instance()
+        .get(&Key::LiveMandates)
+        .unwrap_or_else(|| Vec::new(env))
+}
+
+pub fn set_live_mandates(env: &Env, ids: &Vec<u32>) {
+    env.storage().instance().set(&Key::LiveMandates, ids);
+}
+
+pub fn mandate(env: &Env, id: u32) -> Option<Mandate> {
+    if !live_mandates(env).contains(id) {
+        return None;
+    }
+    env.storage().persistent().get(&Key::Mandate(id))
+}
+
+pub fn set_mandate(env: &Env, id: u32, m: &Mandate) {
+    persist(env, &Key::Mandate(id), m);
+}
+
+pub fn drop_mandate(env: &Env, id: u32) {
+    let mut live = live_mandates(env);
+    if let Some(at) = live.first_index_of(id) {
+        live.remove(at);
+        set_live_mandates(env, &live);
+    }
+    env.storage().persistent().remove(&Key::Mandate(id));
 }

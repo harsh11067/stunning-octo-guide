@@ -32,24 +32,24 @@ export default function Releases({ look, ready }: PageProps) {
 }
 
 const MOMENTS = [
-  ["49", "2.1.0 goes live"],
-  ["50", "2.2.0 is announced"],
-  ["50b", "2.2.0 goes live"],
+  ["49", "3.0.0 goes live"],
+  ["50", "3.1.0 is announced"],
+  ["50b", "3.1.0 goes live"],
   ["52", "The council rolls back"],
 ] as const;
 const ACCOUNTS = [
-  ["A", "Follows any release", ["2.0.0", "2.1.0", "2.1.0", "2.2.0", "2.1.0"]],
-  ["B", "Follows, with rules", ["2.0.0", "2.1.0", "pinned", "pinned", "pinned"]],
+  ["A", "Follows any release", ["2.0.0", "3.0.0", "3.0.0", "3.1.0", "3.0.0"]],
+  ["B", "Follows, with rules", ["2.0.0", "3.0.0", "pinned", "pinned", "pinned"]],
   ["C", "Pinned from the start", ["2.0.0", "2.0.0", "2.0.0", "2.0.0", "2.0.0"]],
 ] as const;
-const SHADE: Record<string, string> = { "2.0.0": "s1", "2.1.0": "s3", pinned: "s3", "2.2.0": "s4" };
+const SHADE: Record<string, string> = { "2.0.0": "s1", "3.0.0": "s3", pinned: "s3", "3.1.0": "s4" };
 
 /** Three accounts through the same two releases, as it happened on testnet. */
 function Lanes({ drill }: { drill?: Drill }) {
   return (
     <section className="panel wide" data-testid="lanes">
       <h2>One bad release, three accounts</h2>
-      <p>For this drill the council was "hacked": it announced a version 2.2.0 that no longer checks the instant budget, and claimed that nothing had changed. Account B requires an auditor's approval. There was none, so B stayed on 2.1.0 before the bad code ever ran.</p>
+      <p>For this drill the council was "hacked": it announced a version 3.1.0 that no longer checks the instant budget, and claimed that nothing had changed. Account B requires an auditor's approval. There was none, so B stayed on 3.0.0 before the bad code ever ran.</p>
       <div className="scrollx">
         <table className="lanes stack">
           <thead>
@@ -67,7 +67,7 @@ function Lanes({ drill }: { drill?: Drill }) {
                 {runs.map((v, i) => (
                   <td key={i} data-label={i === 0 ? "At first" : MOMENTS[i - 1]![1]} className={runs[i - 1] !== undefined && SHADE[runs[i - 1]!] === SHADE[v] ? "" : "turn"}>
                     <i className={SHADE[v]} />
-                    <span>{v === "pinned" ? "2.1.0, pinned" : v}</span>
+                    <span>{v === "pinned" ? "3.0.0, pinned" : v}</span>
                   </td>
                 ))}
                 <td data-label="Runs now"><span className="goldtext" data-testid={`runs-${name}`}>{drill?.running[row] ?? "…"}</span></td>
@@ -87,7 +87,7 @@ function Lanes({ drill }: { drill?: Drill }) {
 }
 
 function Dossier({ drill }: { drill?: Drill }) {
-  const [v, setV] = useState<Version>("2.2.0-drill");
+  const [v, setV] = useState<Version>("3.1.0-drill");
   const [same, setSame] = useState<Partial<Record<Version, boolean>>>({});
   const r = report(v);
   const changes = diff(v);
@@ -97,7 +97,7 @@ function Dossier({ drill }: { drill?: Drill }) {
     <section className="panel wide" data-testid="dossier">
       <h2>What did the new code start to allow?</h2>
       <p>A diff shows what changed in the text. This shows what changed in the answers: a tool puts the old and the new code under the same accounts, asks both to approve the same {r.decisions.toLocaleString("en-US")} requests, and lists every no that became a yes.</p>
-      <Choice label="Release" options={[["2.2.0-drill", "2.2.0, the bad one"], ["2.1.0", "2.1.0, the good one"]]} value={v} onChange={setV} />
+      <Choice label="Release" options={[["3.1.0-drill", "3.1.0, the bad one"], ["3.0.0", "3.0.0, the good one"]]} value={v} onChange={setV} />
       <div className="race">
         <p className={opened > 0 ? "big-figure bad" : "big-figure"} data-testid="opened">{opened}</p>
         <p>{opened > 0 ? "requests that the old code refused are allowed by this one." : "refusals became approvals. This version differs from the last one in its version number only."}{claimed !== undefined && opened !== claimed && <span className="goldtext"> The council claimed {claimed}.</span>}</p>
@@ -149,7 +149,7 @@ function Rules({ drill }: { drill: Loaded<Drill> }) {
       <div aria-live="polite" className="group">
         {drill.value && VERSIONS.map((v) => {
           const why = judge(drill.value!, v);
-          const slipped = v === "2.2.0-drill" && why.length === 0;
+          const slipped = v === "3.1.0-drill" && why.length === 0;
           return (
             <p key={v} className={slipped ? "note bad" : "note good"} data-testid={`verdict-${v}`}>
               <strong>{v}: {why.length === 0 ? "you follow." : "you stay."}</strong>{" "}

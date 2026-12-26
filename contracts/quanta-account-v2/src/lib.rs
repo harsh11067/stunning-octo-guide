@@ -11,6 +11,13 @@
 //! * [`release`]: whose code this account runs, and what it refuses to run.
 //! * [`auth`]: which signatures suffice for what.
 //!
+//! Version 3 adds an answer to the attacker who holds *no* key, but gets the
+//! right people to sign the wrong thing:
+//!
+//! * [`shield`]: rules no signature can lift, and a breaker that trips itself.
+//! * [`execute`]: signing what may change instead of what is called.
+//! * [`mandate`]: keys for agents, and traps that look like them.
+//!
 //! Lockdown (the canary, the sunset) is v1's own source file.
 
 mod auth;
@@ -18,22 +25,29 @@ mod budget;
 mod change;
 mod errors;
 mod events;
+mod execute;
 mod freeze;
 #[path = "../../quanta-account/src/lockdown.rs"]
 mod lockdown;
+mod mandate;
+mod muxed;
 mod queue;
 mod release;
+mod shield;
 mod state;
 
 pub use auth::{MAX_VALIDITY_BREAKGLASS, MAX_VALIDITY_OTHER, MAX_VALIDITY_SPEND};
 pub use change::delay_days;
 pub use errors::QuantaError;
 pub use lockdown::Lockdown;
+pub use muxed::join as muxed_address;
 pub use quanta_shared as shared;
 pub use quanta_shared_v2 as shared_v2;
+pub use shield::{witness_message, MAX_ALLOWANCE_LEDGERS, WITNESS_CONTEXT};
 pub use state::{
-    Approver, Budget, By, Change, Config, Freeze, Pending, QuantaSig, QuantaSigV2, QueueKind,
-    Queued, Recovery, Session, SessionKey, SessionParams, SessionSig,
+    flag, Allowance, Allowed, Approver, Bound, Breaker, Budget, By, Call, Change, Config, Freeze,
+    Grant, GuardianCode, Mandate, MandateParams, Pending, Plan, QuantaSig, QuantaSigV2, QueueKind,
+    Queued, Recovery, Seen, Session, SessionKey, SessionParams, SessionSig, Shield, Witness,
 };
 
 use quanta_shared::{pop, Phase, PqKeyRef, PqSig};
@@ -55,11 +69,9 @@ pub const MAX_TRUSTED: u32 = 8;
 pub const MAX_SWEEP: u32 = 8;
 
 const VERSION: &str = if cfg!(feature = "drill-evil") {
-    "2.2.0-drill"
-} else if cfg!(feature = "release-2-1") {
-    "2.1.0"
+    "3.1.0-drill"
 } else {
-    "2.0.0"
+    "3.0.0"
 };
 
 /// What the account runs, and by whose say.
@@ -180,6 +192,23 @@ impl QuantaAccountV2 {
         Ok(id)
     }
 
+    /// The same to the `M…` address made of `to` and `number`, such as an
+    /// exchange deposit. `to` being trusted doesn't make any number trusted.
+    pub fn queue_transfer_id(
+        env: Env,
+        by: By,
+        token: Address,
+        to: Address,
+        number: u64,
+        amount: i128,
+    ) -> Result<u64, QuantaError> {
+        let mut cfg = state::load(&env);
+        let kind = QueueKind::TransferId(number);
+        let id = queue::add(&env, &mut cfg, &by, token, to, amount, kind)?;
+        state::save(&env, &cfg);
+        Ok(id)
+    }
+
     /// Queues an allowance above the instant budget.
     pub fn queue_approve(
         env: Env,
@@ -225,6 +254,35 @@ impl QuantaAccountV2 {
             return Err(QuantaError::NotAllowedForTier);
         }
         queue::execute(&env, &cfg, id, true)
+    }
+
+    // ---- other contracts --------------------------------------------------
+
+    /// Calls other contracts under bounds the account checks itself. If more
+    /// leaves or less arrives than `bounds` say, nothing has happened. Returns
+    /// what changed.
+    pub fn execute(
+        env: Env,
+        calls: Vec<Call>,
+        bounds: Vec<Bound>,
+    ) -> Result<Vec<Bound>, QuantaError> {
+        env.current_contract_address().require_auth();
+        let cfg = state::load(&env);
+        execute::now(&env, &cfg, &Plan { calls, bounds })
+    }
+
+    /// The same through the queue: for more than the instant budget, and for
+    /// the first contact with a contract. Anyone runs it with `execute_queued`,
+    /// and the bounds are checked then.
+    pub fn queue_execute(
+        env: Env,
+        calls: Vec<Call>,
+        bounds: Vec<Bound>,
+    ) -> Result<u64, QuantaError> {
+        let mut cfg = admin(&env);
+        let id = execute::file(&env, &mut cfg, Plan { calls, bounds })?;
+        state::save(&env, &cfg);
+        Ok(id)
     }
 
     // ---- calling things off -----------------------------------------------
@@ -337,22 +395,18 @@ impl QuantaAccountV2 {
             }
         }
         state::save(&env, &cfg);
-        let me = env.current_contract_address();
-        for token in tokens.iter() {
-            let t = TokenClient::new(&env, &token);
-            let amount = t.balance(&me);
-            if amount > 0 {
-                // One token that refuses must not hold back the others.
-                let ok = matches!(t.try_transfer(&me, &haven, &amount), Ok(Ok(())));
-                events::Swept {
-                    token,
-                    to: haven.clone(),
-                    amount,
-                    ok,
-                }
-                .publish(&env);
-            }
-        }
+        sweep(&env, &haven, &tokens);
+        Ok(())
+    }
+
+    /// Opens a trap: mandate `id` was planted for thieves, and one has used it.
+    /// `secret` proves the first, the account remembers the second. Freezes the
+    /// account and lets anyone carry its money to the haven.
+    pub fn trip_wire(env: Env, id: u32, secret: BytesN<32>) -> Result<(), QuantaError> {
+        let mut cfg = state::load(&env);
+        lockdown::latch(&env, &mut cfg);
+        mandate::trip(&env, &mut cfg, id, &secret)?;
+        state::save(&env, &cfg);
         Ok(())
     }
 
@@ -493,6 +547,16 @@ impl QuantaAccountV2 {
         Ok(())
     }
 
+    /// Takes a mandate back. New ones are given with `Change::Mandate`.
+    pub fn revoke_mandate(env: Env, id: u32) -> Result<(), QuantaError> {
+        let cfg = admin(&env);
+        state::mandate(&env, id).ok_or(QuantaError::SessionNotFound)?;
+        state::drop_mandate(&env, id);
+        state::save(&env, &cfg);
+        events::SessionRevoked { id }.publish(&env);
+        Ok(())
+    }
+
     // ---- guardians --------------------------------------------------------
 
     /// The guardians start replacing a lost or stolen owner key.
@@ -507,6 +571,7 @@ impl QuantaAccountV2 {
         lockdown::latch(&env, &mut cfg);
         let g = require_quorum(&env, &cfg, &approvers)?;
         check_pop(&env, &new_pq, &pop)?;
+        shield::owner_key_free(&env, &new_pq)?;
         if let Some(root) = &new_breakglass_root {
             check_root_unused(&env, root)?;
         }
@@ -565,6 +630,7 @@ impl QuantaAccountV2 {
             go_post_quantum(&env, &mut cfg);
         }
         state::save(&env, &cfg);
+        shield::land(&env, &cfg);
         Ok(())
     }
 
@@ -584,7 +650,9 @@ impl QuantaAccountV2 {
         check_pop(&env, &new_pq, &pop)?;
         change::install_root(&env, &mut cfg, new_root.clone())?;
         state::clear_recovery(&env);
+        shield::owner_key_free(&env, &new_pq)?;
         take_over(&env, &mut cfg, new_pq, Tier::BreakGlass);
+        state::set_probation(&env, None);
         if let Some(change) = then {
             change::propose(&env, &mut cfg, Tier::BreakGlass, change)?;
         }
@@ -662,6 +730,37 @@ impl QuantaAccountV2 {
         state::session(&env, id)
     }
 
+    pub fn shield(env: Env) -> Option<Shield> {
+        state::shield(&env)
+    }
+
+    pub fn breaker(env: Env) -> Breaker {
+        state::breaker(&env)
+    }
+
+    /// End of the probation after a recovery.
+    pub fn probation(env: Env) -> Option<When> {
+        state::probation(&env)
+    }
+
+    /// Can this address be paid at once?
+    pub fn knows(env: Env, who: Address) -> bool {
+        shield::knows(&env, &state::load(&env), &who)
+    }
+
+    /// The calls behind a queued item.
+    pub fn plan(env: Env, id: u64) -> Option<Plan> {
+        state::plan(&env, id)
+    }
+
+    pub fn mandates(env: Env) -> Vec<u32> {
+        state::live_mandates(&env)
+    }
+
+    pub fn mandate(env: Env, id: u32) -> Option<Mandate> {
+        state::mandate(&env, id)
+    }
+
     /// The most a stolen key can take before anyone can react, per token.
     pub fn at_risk_now(env: Env) -> Vec<Cap> {
         let cfg = state::load(&env);
@@ -727,6 +826,26 @@ impl QuantaAccountV2 {
         let id = change::propose(&env, &mut cfg, tier, change)?;
         state::save(&env, &cfg);
         Ok(id)
+    }
+}
+
+/// Moves whole balances to the haven.
+fn sweep(env: &Env, haven: &Address, tokens: &Vec<Address>) {
+    let me = env.current_contract_address();
+    for token in tokens.iter() {
+        let t = TokenClient::new(env, &token);
+        let amount = t.balance(&me);
+        if amount > 0 {
+            // One token that refuses must not hold back the others.
+            let ok = matches!(t.try_transfer(&me, haven, &amount), Ok(Ok(())));
+            events::Swept {
+                token,
+                to: haven.clone(),
+                amount,
+                ok,
+            }
+            .publish(env);
+        }
     }
 }
 
@@ -860,9 +979,11 @@ fn require_members(env: &Env, cfg: &Config, list: &Vec<Approver>) -> Result<(), 
         if seen.contains(&a.guardian) {
             return Err(QuantaError::DuplicateGuardian);
         }
-        if !known.contains(commitment(env, &a)) {
+        let c = commitment(env, &a);
+        if !known.contains(&c) {
             return Err(QuantaError::NotGuardian);
         }
+        shield::same_code(env, &a.guardian, &c)?;
         a.guardian.require_auth();
         seen.push_back(a.guardian);
     }

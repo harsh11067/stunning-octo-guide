@@ -10,6 +10,7 @@ export * from "./sponsored.ts";
 export * from "./state.ts";
 export * from "./rehearsal.ts";
 export * from "./rescue.ts";
+export * from "./shield.ts";
 export * from "./releases.ts";
 export * from "./incidents.ts";
 export * from "./lifeboat.ts";

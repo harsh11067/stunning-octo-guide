@@ -74,18 +74,18 @@ test("an account's stage, limits and queue are read from the chain", async ({ pa
 test("the bad release is judged by one's own rules, and its report is the one on chain", async ({ page }) => {
   await page.goto("/#/releases");
   // Read from the accounts themselves, now.
-  await expect(page.getByTestId("runs-A")).toHaveText("2.1.0");
-  await expect(page.getByTestId("runs-B")).toHaveText("2.1.0");
+  await expect(page.getByTestId("runs-A")).toHaveText("3.0.0");
+  await expect(page.getByTestId("runs-B")).toHaveText("3.0.0");
   await expect(page.getByTestId("runs-C")).toHaveText("2.0.0");
   await expect(page.getByTestId("opened")).toHaveText("98");
   await expect(page.getByText("The council claimed 0.")).toBeVisible();
   await button(page, "Check the files against the chain").click();
   await expect(page.getByText("have the hashes that are on chain")).toBeVisible();
-  await button(page, "2.1.0, the good one").click();
+  await button(page, "3.0.0, the good one").click();
   await expect(page.getByTestId("opened")).toHaveText("0");
 
   // A council that lies gets past a rule that trusts its word, but not past an auditor.
-  const [good, bad] = [page.getByTestId("verdict-2.1.0"), page.getByTestId("verdict-2.2.0-drill")];
+  const [good, bad] = [page.getByTestId("verdict-3.0.0"), page.getByTestId("verdict-3.1.0-drill")];
   await expect(bad).toContainText("you follow.");
   await page.getByLabel("An auditor I chose must have approved it").check();
   await expect(bad).toContainText("you stay.");

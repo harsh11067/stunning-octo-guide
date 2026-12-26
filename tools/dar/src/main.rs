@@ -155,6 +155,7 @@ fn requests(v: &V2) -> std::vec::Vec<(String, Vec<Context>)> {
         "propose",
         "propose_key",
         "lock_classical",
+        "queue_transfer_id",
         "a_function_that_does_not_exist",
     ] {
         for (who, by) in [
@@ -173,6 +174,9 @@ fn requests(v: &V2) -> std::vec::Vec<(String, Vec<Context>)> {
         "revoke_session",
         "recovery_veto",
         "breakglass_rotate",
+        "execute",
+        "queue_execute",
+        "revoke_mandate",
     ] {
         out.push((name.into(), vec![env, own(name, vec![env])]));
     }
@@ -239,6 +243,8 @@ fn open_calls(v: &V2) -> std::vec::Vec<(String, &'static str, Vec<Val>)> {
     ] {
         out.push((f.into(), f, vec![env]));
     }
+    let args = (0u32, BytesN::from_array(env, &[1; 32])).into_val(env);
+    out.push(("trip_wire".into(), "trip_wire", args));
     let sweep = (By::Anyone, tokens).into_val(env);
     out.push(("sweep_to_haven as anyone".into(), "sweep_to_haven", sweep));
     let args = (v.by_guardians(&[0, 1]), 1u64).into_val(env);

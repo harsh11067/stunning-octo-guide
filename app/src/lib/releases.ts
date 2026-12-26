@@ -1,13 +1,13 @@
 /** The drill of the Release Guard: what the registry says, and what the files here say. */
 import { type ReleaseMeta, type ReleasePolicy, ReleaseRegistry, RescueAccount, type ScheduledRelease, toHex } from "@quantaswitch/sdk";
 import proof from "../../../proof.json";
-import darGood from "../../../releases/2.1.0/dar.json?raw";
-import diffGood from "../../../releases/2.1.0/interface.diff?raw";
-import darEvil from "../../../releases/2.2.0-drill/dar.json?raw";
-import diffEvil from "../../../releases/2.2.0-drill/interface.diff?raw";
+import darGood from "../../../releases/3.0.0/dar.json?raw";
+import diffGood from "../../../releases/3.0.0/interface.diff?raw";
+import darEvil from "../../../releases/3.1.0-drill/dar.json?raw";
+import diffEvil from "../../../releases/3.1.0-drill/interface.diff?raw";
 import { reader } from "./net.ts";
 
-export const VERSIONS = ["2.1.0", "2.2.0-drill"] as const;
+export const VERSIONS = ["3.0.0", "3.1.0-drill"] as const;
 export type Version = (typeof VERSIONS)[number];
 
 interface Report {
@@ -17,8 +17,8 @@ interface Report {
   allowToDeny: string[];
 }
 const FILES: Record<Version, { dar: string; diff: string }> = {
-  "2.1.0": { dar: darGood, diff: diffGood },
-  "2.2.0-drill": { dar: darEvil, diff: diffEvil },
+  "3.0.0": { dar: darGood, diff: diffGood },
+  "3.1.0-drill": { dar: darEvil, diff: diffEvil },
 };
 export const report = (v: Version): Report => JSON.parse(FILES[v].dar) as Report;
 export const diff = (v: Version): string => FILES[v].diff;
@@ -61,7 +61,7 @@ export async function readDrill(): Promise<Drill> {
     running: codes.map((x) => x.version) as Drill["running"],
     policy: config.release_policy,
     daySecs: config.day_secs,
-    releases: { "2.1.0": good!, "2.2.0-drill": evil! },
+    releases: { "3.0.0": good!, "3.1.0-drill": evil! },
   };
 }
 

@@ -5,16 +5,17 @@
 use crate::fails2;
 use quanta_account_v2::{
     shared_v2::{can, CodeMode, Helper, ReleaseMeta, ReleasePolicy, Ring, When},
-    By, Change, QuantaAccountV2Client,
+    Breaker, By, Change, QuantaAccountV2Client, Shield,
 };
 use quanta_factory_v2::{FactoryError, QuantaFactoryV2, QuantaFactoryV2Client};
-use quanta_tests::{v2::*, wasm, CallResult, Ed, Pq};
+use quanta_tests::{account_2_0, v2::*, wasm, CallResult, Ed, Pq};
 use release_registry::{Council, RegistryError, ReleaseRegistry, ReleaseRegistryClient, Status};
 use soroban_sdk::{
     testutils::{
         storage::{Instance as _, Persistent as _},
         Address as _, Ledger as _,
     },
+    token::StellarAssetClient,
     vec, Address, BytesN, Error, IntoVal, String, Vec,
 };
 
@@ -27,7 +28,7 @@ struct Guild {
     a: Address,
     b: Address,
     v20: BytesN<32>,
-    v21: BytesN<32>,
+    v30: BytesN<32>,
 }
 
 fn upload(v: &V2, name: &str) -> BytesN<32> {
@@ -46,16 +47,17 @@ macro_rules! refuses {
 
 impl Guild {
     fn new() -> Self {
-        let v = V2::from_wasm();
+        let v = V2::build(Some(&account_2_0()), |_, _| {});
         let env = &v.env;
-        let v20 = upload(&v, "quanta_account_v2");
-        // Same exports, different bytes: a build that only calls itself 2.1.
-        let v21 = upload(&v, "drill/quanta_account_v2_1");
+        let v20 = env
+            .deployer()
+            .upload_contract_wasm(account_2_0().as_slice());
+        let v30 = upload(&v, "quanta_account_v2");
         let council: std::vec::Vec<_> = (40..43u8)
             .map(|s| {
                 deploy(
                     env,
-                    Some(&wasm("quanta_account_v2")),
+                    Some(&account_2_0()),
                     &init(&v.w, &Pq::new(s)),
                     &Pq::new(s),
                 )
@@ -112,7 +114,7 @@ impl Guild {
             a,
             b,
             v20,
-            v21,
+            v30,
             v,
         }
     }
@@ -128,7 +130,7 @@ impl Guild {
         let env = &self.v.env;
         let h = BytesN::from_array(env, &[1; 32]);
         ReleaseMeta {
-            version: String::from_str(env, "2.1.0"),
+            version: String::from_str(env, "3.0.0"),
             wasm_hash: hash.clone(),
             git_commit: BytesN::from_array(env, &[1; 20]),
             attestation: h.clone(),
@@ -137,7 +139,7 @@ impl Guild {
             dar_report_hash: h,
             deny_to_allow: 0,
             rollback_safe: true,
-            notes_uri: String::from_str(env, "https://example.invalid/2.1.0"),
+            notes_uri: String::from_str(env, "https://example.invalid/3.0.0"),
         }
     }
 
@@ -214,7 +216,7 @@ impl Guild {
 #[test]
 fn one_activation_moves_every_follower_and_no_pinned_account() {
     let g = Guild::new();
-    let id = g.schedule(g.meta(&g.v21), true);
+    let id = g.schedule(g.meta(&g.v30), true);
     for x in [&g.a, &g.b, &g.v.acct] {
         assert_eq!(g.running(x), g.v20);
     }
@@ -226,26 +228,71 @@ fn one_activation_moves_every_follower_and_no_pinned_account() {
     g.anyone("activate", id).unwrap();
     assert_eq!(
         (g.running(&g.a), g.running(&g.b)),
-        (g.v21.clone(), g.v21.clone())
+        (g.v30.clone(), g.v30.clone())
     );
     assert_eq!(g.running(&g.v.acct), g.v20, "pinned");
     let c = QuantaAccountV2Client::new(&g.v.env, &g.a);
-    assert_eq!(c.code().version, String::from_str(&g.v.env, "2.1.0"));
+    assert_eq!(c.code().version, String::from_str(&g.v.env, "3.0.0"));
     assert_eq!(g.registry().release(&id).unwrap().status, Status::Active);
     refuses!(g.anyone("activate", id), WrongStage);
+}
+
+/// The way every account that is already out there gets version 3: its state
+/// stays, and nothing changes until the owner raises the shield.
+#[test]
+fn an_account_born_on_version_2_raises_its_shield_after_the_update() {
+    let g = Guild::new();
+    let v = &g.v;
+    let env = &v.env;
+    let c = QuantaAccountV2Client::new(env, &g.a);
+    let before = c.config();
+    let id = g.schedule(g.meta(&g.v30), true);
+    g.v.advance(14 * DAY);
+    g.anyone("activate", id).unwrap();
+    assert_eq!((c.config(), c.shield()), (before, None));
+    assert_eq!(c.breaker(), Breaker::NONE);
+    // The follower was born with ML-DSA only, from `Pq::new(50)`.
+    let key = Pq::new(50);
+    let call = |to: &Address, func: &str, args: Vec<soroban_sdk::Val>| {
+        let sign = |payload: &[u8; 32]| {
+            let cfg = c.config();
+            v.sign_as(K::P(&key), payload, cfg.owner_epoch, v.now() + 60)
+                .into_val(env)
+        };
+        let e = v.w.entry_with(&g.a, to, func, &args, sign);
+        v.w.submit(&[e], to, func, args)
+    };
+    StellarAssetClient::new(env, &v.token())
+        .mock_all_auths()
+        .mint(&g.a, &50);
+    env.set_auths(&[]);
+    let pay = || (g.a.clone(), v.thief.clone(), 10i128).into_val(env);
+    call(&v.token(), "transfer", pay()).unwrap();
+    let s = Shield {
+        known_only: true,
+        trip_percent: 0,
+        trip_count: 0,
+        witness: vec![env],
+        landing: false,
+        guardian_code: vec![env],
+    };
+    let args = (By::Owner, Change::Shield(s)).into_val(env);
+    call(&g.a, "propose", args).unwrap();
+    assert!(call(&v.token(), "transfer", pay()).is_err());
+    assert_eq!(v.balance(&v.thief), 10);
 }
 
 /// The council itself is hacked. The strict account needs nobody's help.
 #[test]
 fn an_account_pins_itself_before_a_release_it_would_refuse() {
     let g = Guild::new();
-    let id = g.schedule(g.meta(&g.v21), false);
+    let id = g.schedule(g.meta(&g.v30), false);
     fails2!(g.react(&g.a), PolicyNotViolated);
     g.react(&g.b).unwrap();
     fails2!(g.react(&g.b), PolicyNotViolated);
     g.v.advance(14 * DAY);
     g.anyone("activate", id).unwrap();
-    assert_eq!(g.running(&g.a), g.v21);
+    assert_eq!(g.running(&g.a), g.v30);
     assert_eq!(g.running(&g.b), g.v20);
     let cfg = QuantaAccountV2Client::new(&g.v.env, &g.b).config();
     assert_eq!(cfg.code, CodeMode::Pinned);
@@ -257,7 +304,7 @@ fn each_policy_rule_counts() {
         [|m| m.rollback_safe = false, |m| m.deny_to_allow = 1];
     for f in break_it {
         let g = Guild::new();
-        let mut meta = g.meta(&g.v21);
+        let mut meta = g.meta(&g.v30);
         f(&mut meta);
         g.schedule(meta, true);
         g.react(&g.b).unwrap();
@@ -267,7 +314,7 @@ fn each_policy_rule_counts() {
 #[test]
 fn approvals_close_when_the_notice_starts() {
     let g = Guild::new();
-    let id = g.schedule(g.meta(&g.v21), false);
+    let id = g.schedule(g.meta(&g.v30), false);
     g.v.env.mock_all_auths();
     let r = g.registry().try_approve(&id, &g.auditor);
     assert_eq!(r, Err(Ok(RegistryError::WrongStage)));
@@ -277,7 +324,7 @@ fn approvals_close_when_the_notice_starts() {
 #[test]
 fn approvals_count_each_approver_once() {
     let g = Guild::new();
-    let id = g.propose(Ring::Canary, g.meta(&g.v21));
+    let id = g.propose(Ring::Canary, g.meta(&g.v30));
     g.audit(id);
     let who = vec![&g.v.env, g.auditor.clone(), g.auditor.clone(), g.a.clone()];
     assert_eq!(g.registry().approvals(&id, &who), 1);
@@ -286,8 +333,8 @@ fn approvals_count_each_approver_once() {
 #[test]
 fn the_council_needs_its_full_threshold() {
     let g = Guild::new();
-    g.soak(&g.v21);
-    let id = g.propose(Ring::Stable, g.meta(&g.v21));
+    g.soak(&g.v30);
+    let id = g.propose(Ring::Stable, g.meta(&g.v30));
     g.approve(id, &[0, 1]);
     g.audit(id); // an auditor's approval is not a council vote
     refuses!(g.anyone("schedule", id), NotEnoughApprovals);
@@ -295,17 +342,17 @@ fn the_council_needs_its_full_threshold() {
     refuses!(g.by(&[0], "approve", twice), Duplicate);
     g.approve(id, &[2]);
     g.anyone("schedule", id).unwrap();
-    let outsider = (Ring::Stable, g.meta(&g.v21), g.v.acct.clone()).into_val(&g.v.env);
+    let outsider = (Ring::Stable, g.meta(&g.v30), g.v.acct.clone()).into_val(&g.v.env);
     refuses!(g.by(&[0], "propose", outsider), NotCouncil);
 }
 
 #[test]
 fn stable_code_must_have_soaked_on_canary() {
     let g = Guild::new();
-    let id = g.propose(Ring::Stable, g.meta(&g.v21));
+    let id = g.propose(Ring::Stable, g.meta(&g.v30));
     g.approve(id, &[0, 1, 2]);
     refuses!(g.anyone("schedule", id), SoakNotMet);
-    let c = g.propose(Ring::Canary, g.meta(&g.v21));
+    let c = g.propose(Ring::Canary, g.meta(&g.v30));
     g.approve(c, &[0, 1, 2]);
     g.anyone("schedule", c).unwrap();
     g.v.advance(3 * DAY);
@@ -319,7 +366,7 @@ fn stable_code_must_have_soaked_on_canary() {
 #[test]
 fn a_rollback_is_instant_but_only_one_step_and_needs_two() {
     let g = Guild::new();
-    let id = g.schedule(g.meta(&g.v21), true);
+    let id = g.schedule(g.meta(&g.v30), true);
     let back = |who: &[usize]| {
         let args = (Ring::Stable, g.members(who)).into_val(&g.v.env);
         g.by(who, "rollback", args)
@@ -338,8 +385,8 @@ fn a_rollback_is_instant_but_only_one_step_and_needs_two() {
 #[test]
 fn revoked_code_reaches_nobody() {
     let g = Guild::new();
-    let id = g.schedule(g.meta(&g.v21), true);
-    let args = (g.v21.clone(), g.members(&[0, 1, 2])).into_val(&g.v.env);
+    let id = g.schedule(g.meta(&g.v30), true);
+    let args = (g.v30.clone(), g.members(&[0, 1, 2])).into_val(&g.v.env);
     g.by(&[0, 1, 2], "revoke", args).unwrap();
     // Even the account that accepts anything refuses it now.
     g.react(&g.a).unwrap();
@@ -348,9 +395,9 @@ fn revoked_code_reaches_nobody() {
     let args = (id, g.members(&[0, 1])).into_val(&g.v.env);
     g.by(&[0, 1], "cancel", args).unwrap();
     assert!(g.registry().scheduled(&Ring::Stable).is_none());
-    assert!(!g.registry().is_approved(&g.v21));
+    assert!(!g.registry().is_approved(&g.v30));
     let key = Pq::new(51);
-    let args = (By::Owner, Change::UnpinTo(g.v21.clone())).into_val(&g.v.env);
+    let args = (By::Owner, Change::UnpinTo(g.v30.clone())).into_val(&g.v.env);
     let e = g.v.w.entry_with(&g.b, &g.b, "propose", &args, |p| {
         let s = g.v.sign_as(K::P(&key), p, 0, g.v.now() + 60);
         s.into_val(&g.v.env)
@@ -364,7 +411,7 @@ fn revoked_code_reaches_nobody() {
 #[test]
 fn a_pinned_account_moves_only_by_its_own_delayed_choice() {
     let g = Guild::new();
-    let id = g.schedule(g.meta(&g.v21), false);
+    let id = g.schedule(g.meta(&g.v30), false);
     g.react(&g.b).unwrap();
     let key = Pq::new(51);
     let own = |func: &str, args: Vec<soroban_sdk::Val>| {
@@ -378,13 +425,13 @@ fn a_pinned_account_moves_only_by_its_own_delayed_choice() {
     // Not active yet, so not approved for anyone.
     g.v.advance(14 * DAY);
     g.anyone("activate", id).unwrap();
-    own("propose", to(Change::UnpinTo(g.v21.clone()))).unwrap();
+    own("propose", to(Change::UnpinTo(g.v30.clone()))).unwrap();
     own("propose", to(Change::Follow(Ring::Canary))).unwrap();
     let apply = |id: u64| g.on(&g.b, "apply_pending", (id,).into_val(&g.v.env));
     fails2!(apply(1), PendingNotReady);
     g.v.advance(14 * DAY);
     apply(1).unwrap();
-    assert_eq!(g.running(&g.b), g.v21);
+    assert_eq!(g.running(&g.b), g.v30);
     apply(2).unwrap();
     let c = QuantaAccountV2Client::new(&g.v.env, &g.b);
     assert_eq!(c.code().mode, CodeMode::Following(Ring::Canary));
@@ -448,7 +495,7 @@ fn a_council_is_post_quantum_or_it_is_not_seated() {
     assert_eq!(g.registry().try_seat_council(), Err(Ok(NotFound)));
     assert_eq!(
         g.registry()
-            .try_revoke(&g.v21, &g.members(&[1, 2]))
+            .try_revoke(&g.v30, &g.members(&[1, 2]))
             .map_err(|e| e.unwrap()),
         Err(NotCouncil)
     );
@@ -459,9 +506,9 @@ fn a_council_is_post_quantum_or_it_is_not_seated() {
 fn a_council_is_small_and_runs_approved_code() {
     let g = Guild::new();
     let env = &g.v.env;
-    let member = |seed: u8, code: &str| {
+    let member = |seed: u8, code: std::vec::Vec<u8>| {
         let key = Pq::new(seed);
-        deploy(env, Some(&wasm(code)), &init(&g.v.w, &key), &key)
+        deploy(env, Some(&code), &init(&g.v.w, &key), &key)
     };
     let try_it = |members: &Vec<Address>| {
         let council = Council {
@@ -473,18 +520,18 @@ fn a_council_is_small_and_runs_approved_code() {
         g.by(&[0, 1, 2], "rotate_council", args)
     };
     let mut many = g.members(&[0, 1, 2]);
-    (60..66).for_each(|s| many.push_back(member(s, "quanta_account_v2")));
+    (60..66).for_each(|s| many.push_back(member(s, account_2_0())));
     try_it(&many).unwrap();
     assert_eq!(g.registry().next_council().unwrap().council.members, many);
-    many.push_back(member(66, "quanta_account_v2"));
+    many.push_back(member(66, account_2_0()));
     refuses!(try_it(&many), InvalidCouncil);
 
     let mut newer = g.members(&[0]);
-    newer.push_back(member(67, "drill/quanta_account_v2_1"));
+    newer.push_back(member(67, wasm("quanta_account_v2")));
     refuses!(try_it(&newer), NotPostQuantum);
-    g.soak(&g.v21);
+    g.soak(&g.v30);
     try_it(&newer).unwrap();
-    let args = (g.v21.clone(), g.members(&[0, 1, 2])).into_val(env);
+    let args = (g.v30.clone(), g.members(&[0, 1, 2])).into_val(env);
     g.by(&[0, 1, 2], "revoke", args).unwrap();
     refuses!(try_it(&newer), NotPostQuantum);
 }
@@ -493,7 +540,7 @@ fn a_council_is_small_and_runs_approved_code() {
 fn a_release_can_be_called_off_before_it_is_scheduled() {
     let g = Guild::new();
     assert_eq!(g.registry().day_secs(), DAY);
-    let id = g.propose(Ring::Canary, g.meta(&g.v21));
+    let id = g.propose(Ring::Canary, g.meta(&g.v30));
     let args: Vec<soroban_sdk::Val> = (id, g.members(&[0, 1])).into_val(&g.v.env);
     g.by(&[0, 1], "cancel", args.clone()).unwrap();
     assert_eq!(g.registry().release(&id).unwrap().status, Status::Cancelled);
@@ -504,7 +551,7 @@ fn a_release_can_be_called_off_before_it_is_scheduled() {
 #[test]
 fn a_rollback_starts_a_new_soak() {
     let g = Guild::new();
-    g.soak(&g.v21);
+    g.soak(&g.v30);
     let args = (Ring::Canary, g.members(&[0, 1])).into_val(&g.v.env);
     g.by(&[0, 1], "rollback", args).unwrap();
     let ring = g.registry().ring(&Ring::Canary);
@@ -541,7 +588,7 @@ fn anyone_can_keep_the_registry_alive_for_months() {
     pass(91);
     let id = g
         .registry()
-        .propose(&Ring::Canary, &g.meta(&g.v21), &g.council[0]);
+        .propose(&Ring::Canary, &g.meta(&g.v30), &g.council[0]);
     g.registry().approve(&id, &g.auditor);
     let name = |s: &str| soroban_sdk::Symbol::new(env, s);
     assert_eq!(of((name("Release"), id).into_val(env)), 120 * DAYS);
@@ -553,8 +600,8 @@ fn anyone_can_keep_the_registry_alive_for_months() {
 #[test]
 fn one_release_at_a_time_and_only_for_its_ring() {
     let g = Guild::new();
-    g.schedule(g.meta(&g.v21), true);
-    let id = g.propose(Ring::Stable, g.meta(&g.v21));
+    g.schedule(g.meta(&g.v30), true);
+    let id = g.propose(Ring::Stable, g.meta(&g.v30));
     g.approve(id, &[0, 1, 2]);
     refuses!(g.anyone("schedule", id), RingBusy);
     let s = g.registry().scheduled(&Ring::Stable).unwrap();

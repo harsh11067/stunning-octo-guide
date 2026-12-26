@@ -1,0 +1,347 @@
+--- 2.0.0
++++ 3.1.0-drill
+@@ -3,14 +3,24 @@
+ pub trait Contract {
+     fn pin(env: soroban_sdk::Env, by: By) -> Result<(), QuantaError>;
+     fn code(env: soroban_sdk::Env) -> CodeInfo;
++    fn plan(env: soroban_sdk::Env, id: u64) -> Option<Plan>;
+     fn stop(env: soroban_sdk::Env, by: By) -> Result<(), QuantaError>;
++    fn knows(env: soroban_sdk::Env, who: soroban_sdk::Address) -> bool;
+     fn phase(env: soroban_sdk::Env) -> Phase;
+     fn queue(env: soroban_sdk::Env) -> soroban_sdk::Vec<Queued>;
+     fn cancel(env: soroban_sdk::Env, by: By, id: u64) -> Result<(), QuantaError>;
+     fn config(env: soroban_sdk::Env) -> Config;
+     fn freeze(env: soroban_sdk::Env, by: By) -> Result<(), QuantaError>;
++    fn shield(env: soroban_sdk::Env) -> Option<Shield>;
++    fn breaker(env: soroban_sdk::Env) -> Breaker;
+     fn budgets(env: soroban_sdk::Env) -> soroban_sdk::Vec<Budget>;
+     fn confirm(env: soroban_sdk::Env, by: By, id: u64) -> Result<(), QuantaError>;
++    fn execute(
++        env: soroban_sdk::Env,
++        calls: soroban_sdk::Vec<Call>,
++        bounds: soroban_sdk::Vec<Bound>,
++    ) -> Result<soroban_sdk::Vec<Bound>, QuantaError>;
++    fn mandate(env: soroban_sdk::Env, id: u32) -> Option<Mandate>;
+     fn pending(env: soroban_sdk::Env) -> soroban_sdk::Vec<Pending>;
+     fn propose(
+         env: soroban_sdk::Env,
+@@ -19,10 +29,17 @@
+     ) -> Result<Option<u64>, QuantaError>;
+     fn session(env: soroban_sdk::Env, id: u32) -> Option<Session>;
+     fn lockdown(env: soroban_sdk::Env) -> Lockdown;
++    fn mandates(env: soroban_sdk::Env) -> soroban_sdk::Vec<u32>;
+     fn recovery(env: soroban_sdk::Env) -> Option<Recovery>;
+     fn sessions(env: soroban_sdk::Env) -> soroban_sdk::Vec<u32>;
+     fn unfreeze(env: soroban_sdk::Env, by: By) -> Result<(), QuantaError>;
+     fn guardians(env: soroban_sdk::Env) -> GuardianSet;
++    fn probation(env: soroban_sdk::Env) -> Option<When>;
++    fn trip_wire(
++        env: soroban_sdk::Env,
++        id: u32,
++        secret: soroban_sdk::BytesN<32>,
++    ) -> Result<(), QuantaError>;
+     fn bump_epoch(env: soroban_sdk::Env, by: By) -> Result<(), QuantaError>;
+     fn add_session(
+         env: soroban_sdk::Env,
+@@ -49,6 +66,11 @@
+         amount: i128,
+         until_ledger: u32,
+     ) -> Result<u64, QuantaError>;
++    fn queue_execute(
++        env: soroban_sdk::Env,
++        calls: soroban_sdk::Vec<Call>,
++        bounds: soroban_sdk::Vec<Bound>,
++    ) -> Result<u64, QuantaError>;
+     fn recovery_veto(env: soroban_sdk::Env) -> Result<(), QuantaError>;
+     fn release_early(env: soroban_sdk::Env, by: By, id: u64) -> Result<(), QuantaError>;
+     fn sync_canaries(env: soroban_sdk::Env) -> bool;
+@@ -61,6 +83,7 @@
+         to: soroban_sdk::Address,
+         amount: i128,
+     ) -> Result<u64, QuantaError>;
++    fn revoke_mandate(env: soroban_sdk::Env, id: u32) -> Result<(), QuantaError>;
+     fn revoke_session(env: soroban_sdk::Env, id: u32) -> Result<(), QuantaError>;
+     fn security_stage(env: soroban_sdk::Env) -> Stage;
+     fn sweep_to_haven(
+@@ -77,6 +100,14 @@
+         new_root: soroban_sdk::BytesN<32>,
+         then: Option<Change>,
+     ) -> Result<(), QuantaError>;
++    fn queue_transfer_id(
++        env: soroban_sdk::Env,
++        by: By,
++        token: soroban_sdk::Address,
++        to: soroban_sdk::Address,
++        number: u64,
++        amount: i128,
++    ) -> Result<u64, QuantaError>;
+     fn recovery_initiate(
+         env: soroban_sdk::Env,
+         approvers: soroban_sdk::Vec<Approver>,
+@@ -108,6 +139,40 @@
+ }
+ #[soroban_sdk::contracttype]
+ #[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
++pub struct Call {
++    pub args: soroban_sdk::Vec<soroban_sdk::Val>,
++    pub contract: soroban_sdk::Address,
++    pub func: soroban_sdk::Symbol,
++    pub grants: soroban_sdk::Vec<Grant>,
++}
++#[soroban_sdk::contracttype]
++#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
++pub struct Plan {
++    pub bounds: soroban_sdk::Vec<Bound>,
++    pub calls: soroban_sdk::Vec<Call>,
++}
++#[soroban_sdk::contracttype]
++#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
++pub struct Seen {
++    pub flags: u32,
++    pub sig: PqSig,
++}
++#[soroban_sdk::contracttype]
++#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
++pub struct Bound {
++    pub asset: soroban_sdk::Address,
++    pub min_change: i128,
++}
++#[soroban_sdk::contracttype]
++#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
++pub struct Grant {
++    pub args: soroban_sdk::Vec<soroban_sdk::Val>,
++    pub contract: soroban_sdk::Address,
++    pub func: soroban_sdk::Symbol,
++    pub grants: soroban_sdk::Vec<Grant>,
++}
++#[soroban_sdk::contracttype]
++#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
+ pub struct Budget {
+     pub per_day: i128,
+     pub resets: When,
+@@ -165,6 +230,44 @@
+ }
+ #[soroban_sdk::contracttype]
+ #[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
++pub struct Shield {
++    pub guardian_code: soroban_sdk::Vec<GuardianCode>,
++    pub known_only: bool,
++    pub landing: bool,
++    pub trip_count: u32,
++    pub trip_percent: u32,
++    pub witness: soroban_sdk::Vec<Witness>,
++}
++#[soroban_sdk::contracttype]
++#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
++pub struct Allowed {
++    pub contract: soroban_sdk::Address,
++    pub func: soroban_sdk::Symbol,
++}
++#[soroban_sdk::contracttype]
++#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
++pub struct Breaker {
++    pub liftable: When,
++    pub payments: u32,
++    pub resets: When,
++    pub until: When,
++}
++#[soroban_sdk::contracttype]
++#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
++pub struct Mandate {
++    pub calls: soroban_sdk::Vec<Allowed>,
++    pub each: soroban_sdk::Vec<i128>,
++    pub expires_at: u64,
++    pub key_hash: soroban_sdk::BytesN<32>,
++    pub limits: soroban_sdk::Vec<Budget>,
++    pub payees: soroban_sdk::Vec<soroban_sdk::Address>,
++    pub purpose: soroban_sdk::BytesN<32>,
++    pub rested: When,
++    pub tag: soroban_sdk::BytesN<32>,
++    pub used: bool,
++}
++#[soroban_sdk::contracttype]
++#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
+ pub struct Pending {
+     pub change: Change,
+     pub expires: When,
+@@ -181,6 +284,12 @@
+ }
+ #[soroban_sdk::contracttype]
+ #[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
++pub struct Witness {
++    pub flags: u32,
++    pub key: PqKeyRef,
++}
++#[soroban_sdk::contracttype]
++#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
+ pub struct Approver {
+     pub guardian: soroban_sdk::Address,
+     pub salt: soroban_sdk::BytesN<32>,
+@@ -195,6 +304,13 @@
+ }
+ #[soroban_sdk::contracttype]
+ #[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
++pub struct Allowance {
++    pub each: i128,
++    pub per_day: i128,
++    pub token: soroban_sdk::Address,
++}
++#[soroban_sdk::contracttype]
++#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
+ pub struct QuantaSigV2 {
+     pub epoch: u32,
+     pub expires_at: u64,
+@@ -202,6 +318,23 @@
+ }
+ #[soroban_sdk::contracttype]
+ #[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
++pub struct GuardianCode {
++    pub commitment: soroban_sdk::BytesN<32>,
++    pub wasm: soroban_sdk::BytesN<32>,
++}
++#[soroban_sdk::contracttype]
++#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
++pub struct MandateParams {
++    pub calls: soroban_sdk::Vec<Allowed>,
++    pub key_hash: soroban_sdk::BytesN<32>,
++    pub limits: soroban_sdk::Vec<Allowance>,
++    pub payees: soroban_sdk::Vec<soroban_sdk::Address>,
++    pub purpose: soroban_sdk::BytesN<32>,
++    pub tag: soroban_sdk::BytesN<32>,
++    pub ttl_secs: u64,
++}
++#[soroban_sdk::contracttype]
++#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
+ pub struct SessionParams {
+     pub key: SessionKey,
+     pub limits: soroban_sdk::Vec<Cap>,
+@@ -329,6 +462,8 @@
+     Follow(Ring),
+     UnpinTo(soroban_sdk::BytesN<32>),
+     TwoKeys(bool),
++    Shield(Shield),
++    Mandate(MandateParams),
+ }
+ #[soroban_sdk::contracttype]
+ #[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
+@@ -338,12 +473,16 @@
+     Hybrid(soroban_sdk::BytesN<64>, PqSig),
+     Session(u32, SessionSig),
+     BreakGlass(WotsSig),
++    Mandate(u32, SessionKey, SessionSig),
++    Witnessed(soroban_sdk::Vec<QuantaSig>, Seen),
+ }
+ #[soroban_sdk::contracttype]
+ #[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
+ pub enum QueueKind {
+     Transfer,
+     Approve(u32),
++    TransferId(u64),
++    Execute,
+ }
+ #[soroban_sdk::contracttype]
+ #[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
+@@ -477,6 +616,18 @@
+     NotFound = 54,
+     NotAllowedForTier = 55,
+     NotConfirmed = 56,
++    ViaExecute = 57,
++    NewDestination = 58,
++    ApproveDenied = 59,
++    WitnessMissing = 60,
++    WitnessFlags = 61,
++    EffectBound = 62,
++    CallDenied = 63,
++    MandateExceeded = 64,
++    Paused = 65,
++    NotATripwire = 66,
++    OnProbation = 67,
++    GuardianChanged = 68,
+ }
+ #[soroban_sdk::contractevent(topics = ["qs2", "born"], data_format = "vec")]
+ #[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
+@@ -485,13 +636,6 @@
+     pub pk_hash: soroban_sdk::BytesN<32>,
+     pub haven: Option<soroban_sdk::Address>,
+ }
+-#[soroban_sdk::contractevent(topics = ["qs2", "spent"], data_format = "vec")]
+-#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
+-pub struct Spent {
+-    pub token: soroban_sdk::Address,
+-    pub amount: i128,
+-    pub remaining: i128,
+-}
+ #[soroban_sdk::contractevent(topics = ["qs2", "swept"], data_format = "vec")]
+ #[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
+ pub struct Swept {
+@@ -513,6 +657,17 @@
+     pub id: Option<u64>,
+     pub change: Change,
+ }
++#[soroban_sdk::contractevent(topics = ["qs3", "executed"], data_format = "single-value")]
++#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
++pub struct Executed {
++    pub changes: soroban_sdk::Vec<Bound>,
++}
++#[soroban_sdk::contractevent(topics = ["qs3", "known"], data_format = "vec")]
++#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
++pub struct NowKnown {
++    pub who: soroban_sdk::Address,
++    pub number: Option<u64>,
++}
+ #[soroban_sdk::contractevent(topics = ["qs2", "queued"], data_format = "vec")]
+ #[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
+ pub struct QueuedUp {
+@@ -568,6 +723,39 @@
+     pub classical: u32,
+     pub owner: u32,
+ }
++#[soroban_sdk::contractevent(
++    topics = ["qs3",
++    "mandate_used",
++    ],
++    data_format = "single-value"
++)]
++#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
++pub struct MandateUsed {
++    pub id: u32,
++}
++#[soroban_sdk::contractevent(
++    topics = ["qs3",
++    "probation",
++    ],
++    data_format = "single-value"
++)]
++#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
++pub struct OnProbation {
++    pub until: When,
++}
++#[soroban_sdk::contractevent(topics = ["qs3", "tripwire"], data_format = "vec")]
++#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
++pub struct TripwireHit {
++    pub mandate: u32,
++    pub until: When,
++}
++#[soroban_sdk::contractevent(topics = ["qs3", "mandate"], data_format = "vec")]
++#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
++pub struct MandateGiven {
++    pub id: u32,
++    pub purpose: soroban_sdk::BytesN<32>,
++    pub expires_at: u64,
++}
+ #[soroban_sdk::contractevent(topics = ["qs2", "phase"], data_format = "vec")]
+ #[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
+ pub struct PhaseChanged {
+@@ -594,6 +782,12 @@
+     pub id: u64,
+     pub early: bool,
+ }
++#[soroban_sdk::contractevent(topics = ["qs3", "breaker"], data_format = "vec")]
++#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
++pub struct BreakerTripped {
++    pub token: Option<soroban_sdk::Address>,
++    pub until: When,
++}
+ #[soroban_sdk::contractevent(
+     topics = ["qs2",
+     "breakglass_used",

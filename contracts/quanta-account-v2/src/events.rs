@@ -144,3 +144,49 @@ pub struct SessionRevoked {
 pub struct BreakglassUsed {
     pub new_root: BytesN<32>,
 }
+
+/// The account froze itself.
+#[contractevent(topics = ["qs3", "breaker"], data_format = "vec")]
+pub struct BreakerTripped {
+    /// The token whose budget ran low. `None`: too many payments.
+    pub token: Option<Address>,
+    pub until: When,
+}
+
+/// Somebody used a planted key. The id says which one, and so where it leaked.
+#[contractevent(topics = ["qs3", "tripwire"], data_format = "vec")]
+pub struct TripwireHit {
+    pub mandate: u32,
+    pub until: When,
+}
+
+/// What really changed, per asset.
+#[contractevent(topics = ["qs3", "executed"], data_format = "single-value")]
+pub struct Executed {
+    pub changes: soroban_sdk::Vec<crate::Bound>,
+}
+
+/// From now on this address can be paid at once.
+#[contractevent(topics = ["qs3", "known"], data_format = "vec")]
+pub struct NowKnown {
+    pub who: Address,
+    /// Set for an `M…` address: only this number behind `who`.
+    pub number: Option<u64>,
+}
+
+#[contractevent(topics = ["qs3", "mandate"], data_format = "vec")]
+pub struct MandateGiven {
+    pub id: u32,
+    pub purpose: BytesN<32>,
+    pub expires_at: u64,
+}
+
+#[contractevent(topics = ["qs3", "mandate_used"], data_format = "single-value")]
+pub struct MandateUsed {
+    pub id: u32,
+}
+
+#[contractevent(topics = ["qs3", "probation"], data_format = "single-value")]
+pub struct OnProbation {
+    pub until: When,
+}

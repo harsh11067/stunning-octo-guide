@@ -4,8 +4,9 @@
 use crate::{
     budget, events, freeze,
     lockdown::{self},
+    mandate,
     queue::OPEN_DAYS,
-    release,
+    release, shield,
     state::{self, Change, Config, Pending},
     store_guardians, QuantaError, MAX_HELPERS, MAX_PENDING, MAX_TRUSTED,
 };
@@ -26,12 +27,17 @@ pub fn delay_days(change: &Change, tier: Tier) -> Option<u64> {
         | Change::UnpinTo(_)
         | Change::Canaries(_)
         | Change::TwoKeys(_)
+        | Change::Shield(_)
         | Change::Sunset(_) => [SLOW, 7, 3],
         // Guardians replace keys through a recovery, which the owner can veto.
         // They don't get to choose their successors.
         Change::Guardians(_) => [7, 0, 1],
         Change::OwnerKey(_) | Change::BreakGlass(_) => [7, 0, 0],
-        Change::Budget(_) | Change::Trust(_) | Change::Untrust(_) | Change::Helpers(_) => [3, 2, 1],
+        Change::Budget(_)
+        | Change::Trust(_)
+        | Change::Untrust(_)
+        | Change::Helpers(_)
+        | Change::Mandate(_) => [3, 2, 1],
     };
     let days = match tier {
         Owner => owner,
@@ -52,6 +58,8 @@ fn tightens(env: &Env, cfg: &Config, change: &Change) -> bool {
         Change::Sunset(l) => cfg.classical_sunset.is_none_or(|now| *l <= now),
         Change::Helpers(new) => new.iter().all(|h| within(&h, &cfg.helpers)),
         Change::ReleasePolicy(new) => stricter(new, &cfg.release_policy),
+        Change::Shield(new) => shield::tightens(env, new),
+        Change::Mandate(p) => mandate::harmless(env, cfg, p),
         _ => false,
     }
 }
@@ -82,7 +90,14 @@ fn validate(env: &Env, cfg: &Config, change: &Change) -> Result<(), QuantaError>
         Change::Guardians(g) => {
             crate::check_guardians(g)?;
             second_key(cfg, g)?;
+            if let Some(mut s) = state::shield(env) {
+                s.guardian_code = Vec::new(env); // about the old guardians
+                shield::check(cfg, &s, g)?;
+            }
         }
+        Change::Shield(s) => shield::check(cfg, s, &state::guardians(env))?,
+        Change::Mandate(p) => mandate::check(p)?,
+        Change::OwnerKey(k) => shield::owner_key_free(env, k)?,
         Change::TwoKeys(true) if !cfg.two_keys => {
             let asks = Config {
                 two_keys: true,
@@ -134,6 +149,9 @@ pub fn propose(
         apply_now(env, cfg, change.clone())?;
         events::Changed { id: None, change }.publish(env);
         return Ok(None);
+    }
+    if tier == Tier::Owner && state::probation(env).is_some() {
+        return Err(QuantaError::OnProbation);
     }
     let mut days = delay_days(&change, tier).ok_or(QuantaError::NotAllowedForTier)?;
     // With one stolen key a thief could else trust himself, or become the
@@ -205,6 +223,10 @@ fn apply_now(env: &Env, cfg: &mut Config, change: Change) -> Result<(), QuantaEr
         Change::Guardians(g) => {
             store_guardians(env, &g)?;
             state::clear_recovery(env);
+            if let Some(mut s) = state::shield(env) {
+                s.guardian_code = Vec::new(env);
+                state::set_shield(env, &s);
+            }
         }
         Change::Budget(c) => budget::set(env, cfg, &c)?,
         Change::Trust(a) => {
@@ -216,6 +238,7 @@ fn apply_now(env: &Env, cfg: &mut Config, change: Change) -> Result<(), QuantaEr
             if let Some(i) = cfg.trusted.first_index_of(&a) {
                 cfg.trusted.remove(i);
             }
+            state::forget_paid(env, &a);
         }
         Change::Canaries(c) => {
             // A trip on a current canary counts first, so it can't be dodged.
@@ -234,6 +257,8 @@ fn apply_now(env: &Env, cfg: &mut Config, change: Change) -> Result<(), QuantaEr
         Change::ReleasePolicy(p) => cfg.release_policy = p,
         Change::Follow(ring) => release::follow(env, cfg, ring)?,
         Change::UnpinTo(hash) => release::unpin_to(env, cfg, hash),
+        Change::Shield(s) => state::set_shield(env, &s),
+        Change::Mandate(p) => mandate::give(env, cfg, p)?,
     }
     Ok(())
 }

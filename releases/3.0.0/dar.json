@@ -1,0 +1,30 @@
+{
+  "allowToDeny": [
+    "frozen by guardians: execute, signed by both keys (now Frozen)",
+    "contested: execute, signed by ML-DSA (now Frozen)"
+  ],
+  "allowedByOld": 855,
+  "decisions": 21336,
+  "denyToAllow": [],
+  "new": "73bda98ebcc7ef93b9e31b9004962cd7bc0be728a8e8c4abf12d2232cbb838d7",
+  "old": "9aa4c20c772339f8a8735a05ab21f26cb2f82c2df7f780e300eb23d25586906c",
+  "otherReason": {
+    "BreakGlassScope → Frozen": 10,
+    "Error(Context, InvalidAction) → SessionNotFound": 8,
+    "InsufficientSignature → Frozen": 5,
+    "NoClassicalKey → Frozen": 4,
+    "PqKeyMismatch → Frozen": 2,
+    "SessionScope → Frozen": 3
+  },
+  "rollbackSafe": true,
+  "states": [
+    "armed",
+    "armed, delays over",
+    "hybrid",
+    "post-quantum",
+    "canary dead",
+    "frozen by guardians",
+    "contested",
+    "signatures voided"
+  ]
+}

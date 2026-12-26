@@ -1,0 +1,8 @@
+21336 decisions, 855 allowed by the old code
+no → yes   0
+yes → no   2
+other reason for a no   32
+storage readable both ways   true
+  closed  frozen by guardians: execute, signed by both keys (now Frozen)
+  closed  contested: execute, signed by ML-DSA (now Frozen)
+report hash   c0146ef97a601f6cb8e1722e7cc3d7af8724809ed5f98c292b2ba8be8e7df9f0

@@ -38,7 +38,7 @@ npm run app:test -- story pages passkey wallet scene               # add `chain 
 - The scene is slow without a GPU, so only `scene.spec.ts` draws it.
 - Testnet is reset now and then. Then: `npm run deploy:testnet && npm run deploy:v2 && npm run demo && npm run demo:v2 && npm run docs:render`.
 - v2 (`quanta-account-v2`, `quanta-factory-v2`, `release-registry`, `incident-registry`, `lifeboat`) stands beside v1 and shares nothing deployed with it. After changing its account, run `scripts/release-dossier.sh`, because `releases/` holds replays of it.
-- `contracts:build` also builds two drill releases with `scripts/build-drill.sh`. One is broken on purpose. Never deploy it outside the drill.
+- `contracts:build` also builds a drill release with `scripts/build-drill.sh`. It is broken on purpose. Never deploy it outside the drill.
 - `README.md` holds only one generated table, the numbers. The proof tables and contract IDs are in `docs/PROOF.md`. All come from `docs:render`.
 - `.github/workflows/watchtower.yml` acts on testnet by itself every 15 minutes.
 - Two-key mode counts signatures, not what a caller claims to be. After changing who may queue or confirm, run `rescue_invariants`.

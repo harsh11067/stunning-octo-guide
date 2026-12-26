@@ -146,6 +146,72 @@ fn every_operation_fits_the_network_limits() {
     }
 }
 
+/// The most expensive things version 3 does: a plan of several calls, signed by
+/// both keys and the verifier.
+fn shielded(v: &quanta_tests::v2::V2, note: &mut impl FnMut(&str)) {
+    use drill_market::DrillMarket;
+    use quanta_account_v2::{flag, Bound, By, Call, Change, Grant, Shield, Witness};
+    use quanta_tests::v2::{DAY, FUNDS, K};
+    use soroban_sdk::{token::StellarAssetClient, Symbol, Val, Vec};
+    let env = &v.env;
+    let w = Pq::new(90);
+    let s = Shield {
+        known_only: true,
+        trip_percent: 90,
+        trip_count: 50,
+        witness: vec![
+            env,
+            Witness {
+                key: w.key_ref(env),
+                flags: flag::ALL,
+            },
+        ],
+        landing: true,
+        guardian_code: vec![env],
+    };
+    v.propose(v.cp(), By::Owner, Change::Shield(s)).unwrap();
+    v.advance(14 * DAY);
+    let id = v.client().pending().last().unwrap().id;
+    v.apply(id).unwrap();
+    note("apply_pending, shield");
+    let market = env.register(quanta_tests::wasm("drill_market").as_slice(), ());
+    let _ = DrillMarket;
+    StellarAssetClient::new(env, &v.w.other_token)
+        .mock_all_auths()
+        .mint(&market, &FUNDS);
+    env.set_auths(&[]);
+    let (a, b) = (v.token(), v.w.other_token.clone());
+    let pull = Grant {
+        contract: a.clone(),
+        func: Symbol::new(env, "transfer"),
+        args: (v.acct.clone(), market.clone(), 5i128).into_val(env),
+        grants: vec![env],
+    };
+    let swap = Call {
+        contract: market.clone(),
+        func: Symbol::new(env, "swap"),
+        args: (v.acct.clone(), a.clone(), b.clone(), 5i128).into_val(env),
+        grants: vec![env, pull],
+    };
+    let bound = |asset: &soroban_sdk::Address, min_change: i128| Bound {
+        asset: asset.clone(),
+        min_change,
+    };
+    let bounds = vec![env, bound(&a, -20), bound(&b, 20)];
+    let calls = vec![env, swap.clone(), swap.clone(), swap.clone(), swap];
+    let plan: Vec<Val> = (calls, bounds).into_val(env);
+    let k = v.cp();
+    let k = K::W(&k, &w, flag::ALL);
+    v.own(k, "queue_execute", plan.clone()).unwrap();
+    note("queue_execute, C+P-65 and verifier");
+    v.advance(DAY);
+    let id = v.client().queue().last().unwrap().id;
+    v.open(id).unwrap();
+    note("execute_queued, 4 swaps");
+    v.own(k, "execute", plan).unwrap();
+    note("execute, 4 swaps, C+P-65 and verifier");
+}
+
 /// The same for v2, whose code is twice the size and whose calls read more.
 #[test]
 fn every_v2_operation_fits_the_network_limits() {
@@ -176,6 +242,9 @@ fn every_v2_operation_fits_the_network_limits() {
     v.guarded(&[0, 1], "cancel", (v.by_guardians(&[0, 1]), 2u64))
         .unwrap();
     note("cancel by 2 guardians");
+    v.own(v.p(), "stop", (By::Owner,)).unwrap();
+    v.advance(3 * DAY);
+    shielded(&v, &mut note);
     v.recover(&[0, 1], &Pq::new(3), None).unwrap();
     note("v2 recovery_initiate (2 guardians)");
     let tokens = vec![&v.env, v.token(), v.w.other_token.clone()];

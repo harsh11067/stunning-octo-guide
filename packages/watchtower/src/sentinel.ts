@@ -66,9 +66,11 @@ const DESCRIBE: Record<Change["tag"], string> = {
   Follow: "follow a release ring",
   UnpinTo: "run other code",
   TwoKeys: "let one key alone send money to unknown addresses",
+  Shield: "loosen or replace the shield",
+  Mandate: "give an agent a key",
 };
 /** Changes that decide who ends up with the money. */
-const GRAVE: Change["tag"][] = ["Haven", "OwnerKey", "Guardians", "BreakGlass", "UnpinTo", "TwoKeys"];
+const GRAVE: Change["tag"][] = ["Haven", "OwnerKey", "Guardians", "BreakGlass", "UnpinTo", "TwoKeys", "Shield"];
 
 /** Everything worth saying about an account, worst rule first. Pure. `lumens` is the address of XLM. */
 export function judge(v: VaultState, now: { secs: bigint; ledger: number }, lumens?: string): Finding[] {

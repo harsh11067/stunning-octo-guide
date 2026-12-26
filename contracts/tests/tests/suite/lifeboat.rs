@@ -1,14 +1,15 @@
 //! The Lifeboat: ordinary `G…` accounts, with real lumens and their reserve.
 
 use lifeboat::{
-    Alarm, Lifeboat, LifeboatClient, LifeboatError, Load, Plan, MAX_CANARIES, MAX_CREW, MAX_LOADS,
+    Alarm, Lifeboat, LifeboatClient, LifeboatError, Load, Plan, Saved, MAX_CANARIES, MAX_CREW,
+    MAX_LOADS,
 };
 use quanta_tests::{register_canary, v2::V2, Ed};
 use soroban_sdk::{
     contracttype,
-    testutils::{storage::Persistent as _, Address as _, Ledger as _},
+    testutils::{storage::Persistent as _, Address as _, Events as _, Ledger as _},
     token::TokenClient,
-    vec, xdr, Address, BytesN, Env, IntoVal, TryIntoVal, Val, Vec,
+    vec, xdr, Address, BytesN, Env, Event as _, IntoVal, TryIntoVal, Val, Vec,
 };
 use std::rc::Rc;
 
@@ -201,6 +202,16 @@ fn a_stranger_saves_a_sleeping_owner_after_the_trip() {
     assert!(r.is_err());
     s.evacuate(&s.load(999 * XLM)).unwrap();
     let reward = 999 * XLM * 50 / 10_000;
+    let told = Saved {
+        owner: s.owner.clone(),
+        token: s.xlm.clone(),
+        amount: 999 * XLM - reward,
+        reward,
+        rescuer: s.passer_by.clone(),
+    };
+    let told = told.to_xdr(s.env(), &s.boat);
+    let events = s.env().events().all().filter_by_contract(&s.boat);
+    assert_eq!(events.events().last(), Some(&told));
     assert_eq!(s.has(&s.owner), XLM);
     assert_eq!(s.has(&s.v.acct) - haven, 999 * XLM - reward);
     assert_eq!(s.has(&s.passer_by) - 10 * XLM, reward);

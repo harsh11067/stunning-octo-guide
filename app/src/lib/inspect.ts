@@ -8,7 +8,7 @@ import { reader, server } from "./net.ts";
 /** The vault that the last demo robbed and rescued. */
 export const EXAMPLE = proof.v2.contracts.example_vault;
 /** Only code we know: any contract could claim to be a protected account. */
-const KNOWN = new Set([d.v2.wasm.account, d.v2.wasm.drill_2_1]);
+const KNOWN = new Set([d.v2.wasm.account, d.v2.wasm.account_2_0]);
 
 export interface Inspection {
   id: string;

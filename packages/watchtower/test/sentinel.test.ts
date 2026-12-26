@@ -44,7 +44,7 @@ const vault = (over: Partial<VaultState> = {}): VaultState => ({ id: "V", config
 const haven: PendingChange = { id: 9n, change: { tag: "Haven", values: [STRANGER] }, tier: 2, ready: later, expires: later };
 const release = (over: Partial<ScheduledRelease> = {}): ScheduledRelease => ({
   id: 4,
-  meta: { version: "2.1.0", rollback_safe: true, deny_to_allow: 0 } as ScheduledRelease["meta"],
+  meta: { version: "3.0.0", rollback_safe: true, deny_to_allow: 0 } as ScheduledRelease["meta"],
   notice_secs: 1_000n,
   activates: later,
   revoked: false,
