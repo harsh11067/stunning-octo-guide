@@ -742,6 +742,19 @@ fn only_undoing_the_owner_counts_as_a_fight() {
     }
 }
 
+/// `stop` calls off everything at once, and that includes what the owner started.
+#[test]
+fn guardians_who_stop_the_owner_make_it_a_fight() {
+    let v = V2::armed();
+    v.recover(&[0, 1], &Pq::new(8), None).unwrap();
+    v.own(v.cp(), "recovery_veto", ()).unwrap();
+    v.queued(v.p(), By::Owner, &v.thief, 5);
+    assert!(v.client().config().contested_until == When::PAST);
+    v.guarded(&[0, 1], "stop", (v.by_guardians(&[0, 1]),))
+        .unwrap();
+    assert!(v.client().config().contested_until != When::PAST);
+}
+
 /// The stolen key may freeze too, but only as weakly as it could without `stop`.
 #[test]
 fn stop_with_the_hot_key_freezes_once_a_week() {

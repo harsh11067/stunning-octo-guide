@@ -10,7 +10,13 @@ use quanta_account_v2::{
 use quanta_factory_v2::{FactoryError, QuantaFactoryV2, QuantaFactoryV2Client};
 use quanta_tests::{v2::*, wasm, CallResult, Ed, Pq};
 use release_registry::{Council, RegistryError, ReleaseRegistry, ReleaseRegistryClient, Status};
-use soroban_sdk::{testutils::Address as _, vec, Address, BytesN, Error, IntoVal, String, Vec};
+use soroban_sdk::{
+    testutils::{
+        storage::{Instance as _, Persistent as _},
+        Address as _, Ledger as _,
+    },
+    vec, Address, BytesN, Error, IntoVal, String, Vec,
+};
 
 /// A council of three post-quantum accounts and two followers.
 struct Guild {
@@ -448,6 +454,102 @@ fn a_council_is_post_quantum_or_it_is_not_seated() {
     );
 }
 
+/// Nine members at most, each of them on code that this registry vouches for.
+#[test]
+fn a_council_is_small_and_runs_approved_code() {
+    let g = Guild::new();
+    let env = &g.v.env;
+    let member = |seed: u8, code: &str| {
+        let key = Pq::new(seed);
+        deploy(env, Some(&wasm(code)), &init(&g.v.w, &key), &key)
+    };
+    let try_it = |members: &Vec<Address>| {
+        let council = Council {
+            members: members.clone(),
+            threshold: 2,
+            emergency: 2,
+        };
+        let args = (council, g.members(&[0, 1, 2])).into_val(env);
+        g.by(&[0, 1, 2], "rotate_council", args)
+    };
+    let mut many = g.members(&[0, 1, 2]);
+    (60..66).for_each(|s| many.push_back(member(s, "quanta_account_v2")));
+    try_it(&many).unwrap();
+    assert_eq!(g.registry().next_council().unwrap().council.members, many);
+    many.push_back(member(66, "quanta_account_v2"));
+    refuses!(try_it(&many), InvalidCouncil);
+
+    let mut newer = g.members(&[0]);
+    newer.push_back(member(67, "drill/quanta_account_v2_1"));
+    refuses!(try_it(&newer), NotPostQuantum);
+    g.soak(&g.v21);
+    try_it(&newer).unwrap();
+    let args = (g.v21.clone(), g.members(&[0, 1, 2])).into_val(env);
+    g.by(&[0, 1, 2], "revoke", args).unwrap();
+    refuses!(try_it(&newer), NotPostQuantum);
+}
+
+#[test]
+fn a_release_can_be_called_off_before_it_is_scheduled() {
+    let g = Guild::new();
+    assert_eq!(g.registry().day_secs(), DAY);
+    let id = g.propose(Ring::Canary, g.meta(&g.v21));
+    let args: Vec<soroban_sdk::Val> = (id, g.members(&[0, 1])).into_val(&g.v.env);
+    g.by(&[0, 1], "cancel", args.clone()).unwrap();
+    assert_eq!(g.registry().release(&id).unwrap().status, Status::Cancelled);
+    refuses!(g.by(&[0, 1], "cancel", args), WrongStage);
+}
+
+/// Code that a rollback brought back has to soak like any other.
+#[test]
+fn a_rollback_starts_a_new_soak() {
+    let g = Guild::new();
+    g.soak(&g.v21);
+    let args = (Ring::Canary, g.members(&[0, 1])).into_val(&g.v.env);
+    g.by(&[0, 1], "rollback", args).unwrap();
+    let ring = g.registry().ring(&Ring::Canary);
+    assert_eq!(ring.wasm, g.v20);
+    assert_eq!(ring.since, When::after(&g.v.env, 7 * DAY));
+}
+
+/// If the tag were archived, every account that follows it would stop.
+#[test]
+fn anyone_can_keep_the_registry_alive_for_months() {
+    let g = Guild::new();
+    let env = &g.v.env;
+    env.mock_all_auths();
+    const DAYS: u32 = 17_280;
+    // New entries live a little longer than a day at first.
+    env.ledger()
+        .with_mut(|l| l.min_persistent_entry_ttl = 20_000);
+    let pass = |days: u32| g.v.clocks(5, days * DAYS);
+    let of = |key: soroban_sdk::Val| {
+        env.as_contract(&g.reg, || env.storage().persistent().get_ttl(&key))
+    };
+    let instance = || env.as_contract(&g.reg, || env.storage().instance().get_ttl());
+    let tag = |r: Ring| env.as_contract(&g.reg, || env.executable_refs().get_ttl(&r.tag(env)));
+    let all = || [instance(), tag(Ring::Canary), tag(Ring::Stable)];
+
+    assert_eq!(all(), [120 * DAYS; 3]);
+    pass(89);
+    g.registry().keep_alive();
+    assert_eq!(all(), [31 * DAYS; 3], "too early to pay again");
+    pass(2);
+    g.registry().keep_alive();
+    assert_eq!(all(), [120 * DAYS; 3]);
+
+    pass(91);
+    let id = g
+        .registry()
+        .propose(&Ring::Canary, &g.meta(&g.v21), &g.council[0]);
+    g.registry().approve(&id, &g.auditor);
+    let name = |s: &str| soroban_sdk::Symbol::new(env, s);
+    assert_eq!(of((name("Release"), id).into_val(env)), 120 * DAYS);
+    let approval = (name("Approval"), id, g.auditor.clone());
+    assert_eq!(of(approval.into_val(env)), 120 * DAYS);
+    assert_eq!(all(), [120 * DAYS, 29 * DAYS, 29 * DAYS]);
+}
+
 #[test]
 fn one_release_at_a_time_and_only_for_its_ring() {
     let g = Guild::new();
@@ -476,6 +578,28 @@ fn only_the_registry_can_move_the_tag() {
 }
 
 // ---- factory ----------------------------------------------------------------
+
+#[test]
+fn every_birth_keeps_the_factory_alive_for_months() {
+    let v = V2::from_wasm();
+    let env = &v.env;
+    let code = upload(&v, "quanta_account_v2");
+    let at = env.register(QuantaFactoryV2, (code,));
+    let f = QuantaFactoryV2Client::new(env, &at);
+    let birth = |seed: u8| {
+        let key = Pq::new(seed);
+        let (salt, mut i) = (BytesN::from_array(env, &[seed; 32]), init(&v.w, &key));
+        i.classical_sunset = None;
+        f.deploy(&salt, &i, &key.pop(env, &f.predict(&salt, &i)));
+        env.as_contract(&at, || env.storage().instance().get_ttl())
+    };
+    const DAYS: u32 = 17_280;
+    assert_eq!(birth(1), 120 * DAYS);
+    v.clocks(5, 89 * DAYS);
+    assert_eq!(birth(2), 31 * DAYS, "too early to pay again");
+    v.clocks(5, 2 * DAYS);
+    assert_eq!(birth(3), 120 * DAYS);
+}
 
 #[test]
 fn a_pair_is_born_together_or_not_at_all() {

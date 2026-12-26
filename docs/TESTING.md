@@ -2,13 +2,13 @@
 
 | Layer | Where | Status |
 |---|---|---|
-| Contract tests, with really signed authorization entries | `contracts/tests` | 195 tests pass, 105 for version 1 and 90 for version 2 |
+| Contract tests, with really signed authorization entries | `contracts/tests` | 211 tests pass, 105 for version 1 and 106 for version 2 |
 | Authorization matrix | table in `architecture.md` §2.5, parsed by `suite/matrix.rs` | every cell, allowed and denied |
 | Property tests of the invariants | `suite/invariants.rs`, `suite/rescue_invariants.rs` | random operation sequences. For v2: random fights between an owner, a thief with some of the keys, guardians, a helper and strangers |
 | Interop vectors: TypeScript ↔ RustCrypto ↔ Soroban host | `vectors/interop.json`, `suite/interop.rs` | ML-DSA 44/65/87, proof of possession, WOTS, signature encoding, OpenZeppelin digests, both canary keys |
 | OpenZeppelin adapter against OpenZeppelin's own account and verifier | `suite/oz.rs`, code in `contracts/tests/oz` | canary trip, thresholds, wrong keys, unusable setups |
 | Compiled wasm, not only native code | `suite/wasm.rs` | factory, address binding, costs |
-| Mutation testing | see below | all viable mutants caught, 303 and 68 |
+| Mutation testing | see below | version 1: all 371 that compile are caught. Version 2: 681 of 684, and the other 3 change nothing |
 | SDK, sponsor, watchtower, radar, CLI, app | `packages/*/test`, `app/test` | 123 tests pass |
 | Web app in Chromium, production build | `app/e2e`: `story`, `pages`, `scene`, `passkey` | 11 tests pass. Every page is also checked with axe-core and at phone width |
 | Web app on testnet: ceremony, attacks, Q-Day, recovery sheet, passkey, guardians with veto, Radar, canaries, live events, proof | `app/e2e`: `chain`, `live` | 7 tests pass |
@@ -74,7 +74,25 @@ cargo mutants -j3 --package quanta-account --package quanta-shared --package qua
   --test-package quanta-tests -- -- --skip wasm::
 ```
 
-For version 2, a run over all its contracts is in progress. So far it showed three gaps in the tests, all closed since: Ed25519 guardians after a canary trip, the limits of a release policy, and how long a break-glass signature lasts. It found no bug in the contracts.
+Run of 2026-12-26 over all contracts of version 2: 768 mutants, of which 84 don't compile. Of the other 684, the tests catch 681. The last 3 change nothing that a caller could notice:
+
+- `sweep_to_haven` without its own refusal of a stranger: the check right after it refuses with the same error.
+- `spend` without its early return when nothing is spent: it then stores the budgets as they were.
+- `FREEZE ^ SWEEP ^ PIN` in place of `|`: the three bits don't overlap.
+
+That is the result after adding tests. 89 mutants survived at first, these 3 among them, and some only because that part of the run left out the release tests. Most of the others were exact limits, lifetimes of stored entries, and wrong calls that a later check would have refused with another error. The gaps that mattered most: nothing tested that a session refuses a transfer with a negative amount, that Ed25519 guardians stop counting after a canary trip, or that a council member must run approved code. The contracts did the right thing in every case, so no contract changed.
+
+The release contracts only run as Wasm, so their run compiles each mutant first:
+
+```bash
+QUANTA_REBUILD=1 cargo mutants -j2 --timeout 400 --package quanta-account-v2 --package release-registry \
+  -f '**/release.rs' -f 'contracts/release-registry/**' --test-package quanta-tests -- -- releases rescue_limits
+cargo mutants -j2 --timeout 240 --package quanta-account-v2 --package quanta-factory-v2 \
+  --package incident-registry --package quanta-shared-v2 --exclude '**/lockdown.rs' --exclude '**/release.rs' \
+  --test-package quanta-tests -- -- rescue incident releases
+```
+
+`lockdown.rs` is left out because version 2 compiles version 1's file, which the first run covered. A few mutants of the second command need `QUANTA_REBUILD=1` too: those in `pin_if_policy_violated` and in the checks of a release change.
 
 ## A false alarm worth keeping
 

@@ -5,13 +5,15 @@ use crate::fails2;
 use quanta_account_v2::{
     delay_days,
     shared::Phase,
-    shared_v2::{can, GuardianSet, Helper, ReleasePolicy, Ring, Tier, When},
+    shared_v2::{can, Cap, GuardianSet, Helper, ReleasePolicy, Ring, Tier, When},
     Approver, By, Change, Config, QuantaError, MAX_BUDGETS, MAX_CANARIES, MAX_GUARDIANS,
     MAX_HELPERS, MAX_PENDING, MAX_TRUSTED,
 };
-use quanta_tests::{v2::*, Ed, Pq, Wots};
+use quanta_tests::{register_canary, v2::*, Ed, Pq, Wots};
 use soroban_sdk::{
-    address_payload::AddressPayload, testutils::Address as _, vec, Address, BytesN, Env, IntoVal,
+    address_payload::AddressPayload,
+    testutils::{storage::Instance as _, Address as _},
+    vec, Address, BytesN, Env, IntoVal,
 };
 
 #[test]
@@ -346,6 +348,88 @@ fn a_release_policy_has_eight_auditors_at_most_and_never_asks_for_more_than_it_h
     propose(policy(1, 1)).unwrap();
     fails2!(propose(policy(9, 1)), InvalidConfig);
     fails2!(propose(policy(2, 3)), InvalidConfig);
+}
+
+#[test]
+fn an_account_is_born_with_eight_budgets_at_most() {
+    let born = |n: u32| {
+        let build = || {
+            V2::build(None, |w, i| {
+                for _ in 1..n {
+                    let token = Address::generate(&w.env);
+                    i.budgets.push_back(Cap { token, per_day: 1 });
+                }
+            })
+        };
+        let v = std::panic::catch_unwind(std::panic::AssertUnwindSafe(build));
+        v.map(|v| v.client().budgets().len()).ok()
+    };
+    assert_eq!(born(MAX_BUDGETS), Some(MAX_BUDGETS));
+    assert_eq!(born(MAX_BUDGETS + 1), None);
+}
+
+/// More alarms make an account safer, so they need no waiting. Fewer don't.
+#[test]
+fn a_canary_is_added_at_once_and_removed_slowly() {
+    let v = V2::armed();
+    let env = &v.env;
+    let (old, new) = (
+        v.w.canary.clone(),
+        register_canary(env, &Ed::new(30), &v.token()),
+    );
+    let propose = |list| {
+        v.propose(v.cp(), By::Owner, Change::Canaries(list))
+            .unwrap()
+    };
+    let both = vec![env, old, new.clone()];
+    propose(both.clone());
+    assert_eq!(v.client().config().canaries, both);
+    propose(vec![env, new]);
+    assert_eq!(v.client().config().canaries, both);
+    assert_eq!(v.client().pending().len(), 1);
+}
+
+/// The mistake shows when it is made, not two weeks later.
+#[test]
+fn an_account_without_a_registry_cannot_even_ask_to_follow_one() {
+    let v = V2::armed();
+    assert_eq!(v.client().config().registry, None);
+    let follow = Change::Follow(Ring::Stable);
+    fails2!(v.propose(v.cp(), By::Owner, follow), InvalidConfig);
+    assert_eq!(v.client().pending().len(), 0);
+}
+
+#[test]
+fn a_change_stays_open_for_a_week_after_its_delay() {
+    let v = V2::armed();
+    // The sunset it already has is no later one.
+    let same = v.client().config().classical_sunset.unwrap();
+    v.propose(v.cp(), By::Owner, Change::Sunset(same)).unwrap();
+    assert_eq!(v.client().pending().len(), 0);
+    v.propose(v.cp(), By::Owner, Change::Haven(v.thief.clone()))
+        .unwrap();
+    let p = v.client().pending().last().unwrap();
+    assert_eq!(p.ready, When::after(&v.env, 14 * DAY));
+    assert_eq!(p.expires, When::after(&v.env, 21 * DAY));
+}
+
+#[test]
+fn anyone_can_pay_the_rent_of_an_account() {
+    let v = V2::armed();
+    const DAYS: u32 = 17_280;
+    let ttl = || {
+        v.env
+            .as_contract(&v.acct, || v.env.storage().instance().get_ttl())
+    };
+    let pay = || {
+        v.client().sync_canaries();
+        ttl()
+    };
+    let full = pay();
+    assert!(full >= 100 * DAYS, "{full}");
+    v.clocks(5, full - 1);
+    assert_eq!(ttl(), 1);
+    assert_eq!(pay(), full);
 }
 
 /// It is a one-time key, so a slow owner must not have to sign twice.
