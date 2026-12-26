@@ -30,6 +30,7 @@ This list is complete as far as we know. If you find something that belongs here
 ## The shield
 
 - **It is off until the owner turns it on.** A new account has the rules of version 2.
+- **A stolen Ed25519 key can still pay addresses that you have paid before,** up to the daily budget or until the breaker trips. A thief gains nothing by it unless such an address is theirs.
 - **Someone with both keys** can start a first payment. It leaves after a public day unless someone calls it off.
 - **The breaker lets the payment that trips it through,** and ends after a day. The Binance replay loses 40 of 1,000 for that reason.
 - **`execute` weighs only tokens with a budget or a bound.** One you hold and never named can leave through a plan you signed. The verifier says so.
