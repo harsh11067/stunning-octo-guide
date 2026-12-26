@@ -81,6 +81,9 @@ impl CustomAccountInterface for QuantaAccountV2 {
                 if request.owner_tier {
                     return Err(QuantaError::TierNotProvided);
                 }
+                if cfg.two_keys && request.outflow() {
+                    return Err(QuantaError::UseQueue);
+                }
                 env.crypto().ed25519_verify(&key, &msg, &sig);
             }
             QuantaSig::Pq(p) => {
@@ -203,7 +206,8 @@ impl Request {
             self.configures = true;
             return;
         }
-        let queues = is("queue_transfer") || is("queue_approve");
+        // Agreeing to a payment is half of making it.
+        let queues = is("queue_transfer") || is("queue_approve") || is("confirm");
         let rescue = queues
             || is("cancel")
             || is("stop")

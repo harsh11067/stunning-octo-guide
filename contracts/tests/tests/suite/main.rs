@@ -5,6 +5,7 @@ mod canary;
 mod incident;
 mod interop;
 mod invariants;
+mod lifeboat;
 mod limits;
 mod lockdown;
 mod matrix;
@@ -15,6 +16,7 @@ mod rescue;
 mod rescue_invariants;
 mod rescue_limits;
 mod rescue_scope;
+mod two_keys;
 mod wasm;
 
 use quanta_account::QuantaError;

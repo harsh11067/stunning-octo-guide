@@ -57,6 +57,8 @@ const live = proof.v2.contracts;
 const running2 = [
   ["v2 factory", v2.factory, v2.wasm.factory],
   ["incident registry", v2.incidents, v2.wasm.incidents],
+  ["lifeboat", v2.lifeboat, v2.wasm.lifeboat],
+  ["vault in two-key mode", live.example_two_keys!, v2.wasm.account],
   ["example vault", live.example_vault!, v2.wasm.account],
   ["drill's release registry", live.release_registry_DRILL!, v2.wasm.registry],
   ["follower A, after the rollback,", live.follower_A!, v2.wasm.drill_2_1],

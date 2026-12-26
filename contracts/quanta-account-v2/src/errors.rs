@@ -56,4 +56,6 @@ pub enum QuantaError {
     /// No such item, or it was not executed in time.
     NotFound = 54,
     NotAllowedForTier = 55,
+    /// The account asks for two different keys, and only one has agreed.
+    NotConfirmed = 56,
 }

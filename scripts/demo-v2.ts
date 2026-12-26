@@ -21,6 +21,8 @@ import {
   type ErrorNames,
   type IncidentReport,
   IncidentRegistry,
+  LIFEBOAT_ERRORS,
+  Lifeboat,
   PqKey,
   type QuantaSwitch,
   type ReleaseMeta,
@@ -35,7 +37,10 @@ import {
   type TxResult,
   type When,
   WotsKey,
+  boatKeys,
   createContract,
+  demoKey,
+  deploySimulationCanary,
   dormancyPlan,
   fromHex,
   guardianCommitment,
@@ -71,7 +76,7 @@ interface Row {
   tx_bytes?: number;
 }
 const rows: Row[] = [];
-const contracts: Record<string, string> = { factory: v2.factory, incidents: v2.incidents };
+const contracts: Record<string, string> = { factory: v2.factory, incidents: v2.incidents, lifeboat: v2.lifeboat };
 const seed = () => crypto.getRandomValues(new Uint8Array(32));
 
 function add(r: Row) {
@@ -424,7 +429,80 @@ async function dormancy() {
   add({ id: "54a", name, expect: "ok", tx: sent.hash, explorer: explorer(sent.hash), fee_stroops: `${res.resultXdr.feeCharged}`, tx_bytes: gone.tx.toEnvelope().toXdr().length });
 }
 
-const stories = { heist, dispute, releases, dormancy };
+/** Rows 58–60: a quiet thief, an owner who never looks, and no watchtower. */
+async function asleep() {
+  const { v } = await Vault.open(20n);
+  const { hot, thief } = v;
+  contracts.example_two_keys = hot.id;
+  ok("58", "the owner turns on two-key mode. It makes the account safer, so it counts at once", await hot.propose({ tag: "TwoKeys", values: [true] }, v.cp));
+  await v.refused("58a", "the thief, who has the Ed25519 key, quietly takes 1 XLM of the daily budget", "UseQueue", await v.signPay(1n, v.c));
+  const theft = ok("58b", "the thief queues 600 XLM. Nobody is watching, and nobody answers", await hot.queueTransfer(token, thief.publicKey(), 600n * XLM, v.c));
+  await v.refused("58c", "the thief confirms their own payment", "NotAllowedForTier", await hot.signRefused("confirm", { by: By.classical, id: theft.id }, v.c));
+  const mine = ok("59", "the owner queues 200 XLM", await hot.queueTransfer(token, v.payer.publicKey(), 200n * XLM, v.p));
+  ok("59a", "two guardians confirm the owner's payment", await hot.byGuardians("confirm", { id: mine.id }, v.guards));
+  const queue = await hot.queue();
+  await until(queue.reduce((a, b) => (b.ready.secs > a.secs ? b.ready : a), queue[0]!.ready));
+  await v.refused("58d", "the delay is over and still nobody has stopped the theft, but it can't leave", "NotConfirmed", v.bare("execute_queued", { id: theft.id }));
+  ok("59b", "the confirmed payment leaves", await hot.executeQueued(mine.id));
+  const off = ok("60", "a thief with BOTH keys turns two-key mode off: it has to wait 14 days", await hot.propose({ tag: "TwoKeys", values: [false] }, v.cp));
+  const wait = (await hot.pending()).find((p) => p.id === off.id)!.ready.secs - BigInt((await server.getLatestLedger()).closeTime);
+  if (wait < 12n * 20n) throw new Error(`it waits only ${wait} seconds`);
+  ok("60a", "which leaves the guardians two weeks to call it off", await hot.byGuardians("cancel", { id: off.id! }, v.guards));
+}
+
+/** Rows 61–65: ordinary accounts, with one Ed25519 key and nothing else. */
+async function lifeboat() {
+  const [owner, stranger, mate, second] = await Promise.all([freshClient(), freshClient(), freshClient(), freshClient()]);
+  const me = owner.payer.publicKey();
+  // Somewhere safe to go: an account with a post-quantum key.
+  const pq = PqKey.random();
+  const init: RescueInit = {
+    pq: pq.ref,
+    canaries: [],
+    budgets: [{ token, per_day: 100n * XLM }],
+    guardians: { commitments: [], threshold: 0, delay_days: 0 },
+    helpers: [],
+    code: { tag: "Pinned" },
+    release_policy: ANY_RELEASE,
+    hybrid_days: 1,
+    day_secs: 86_400n,
+  };
+  const haven = (await new RescueFactory(stranger.qs, v2.factory).deploy(seed(), init, pq)).account.id;
+  const { canary } = await deploySimulationCanary(stranger.qs, d.wasm.canary, token);
+  const holds = async (id: string) => scValToNative(await stranger.qs.read(token, "balance", [Address.fromString(id).toScVal()])) as bigint;
+  const plan = { haven, canaries: [...canaries, canary.id], crew: [mate, second].map((c) => c.payer.publicKey()), crew_needed: 2, reward_bps: 50 };
+
+  const mine = new Lifeboat(owner.qs, v2.lifeboat, token);
+  ok("61", "an ordinary G… account boards the Lifeboat: one signature, and its money stays where it is", await mine.board(me, plan));
+  const theirs = new Lifeboat(stranger.qs, v2.lifeboat, token);
+  const args = specs.lifeboat.funcArgsToScVals("evacuate", { owner: me, loads: [{ token, amount: XLM }], rescuer: stranger.payer.publicKey() });
+  const early = await landRefusal(server, PASSPHRASE, stranger.payer, { func: invocation(v2.lifeboat, "evacuate", args), auth: [] }, {
+    names: LIFEBOAT_ERRORS,
+    touches: [v2.lifeboat, ...plan.canaries],
+    keys: boatKeys(v2.lifeboat, me),
+    expect: "Calm",
+  });
+  add({ id: "62", name: "a stranger tries to move it while nothing is wrong", expect: "fail", error: early.error, tx: early.hash, explorer: explorer(early.hash) });
+
+  const finder = stranger.payer.publicKey();
+  ok("63", "SIMULATION: somebody forges an Ed25519 signature, and a canary trips", await canary.trip(finder, demoKey().sign(await canary.messageFor(finder))));
+  const cargo = await theirs.cargo(me, [token]);
+  ok("64", "the owner is asleep. A stranger carries everything to the owner's haven, and earns 0.5%", await theirs.evacuate(me, cargo, finder));
+  const [saved, sum] = [await holds(haven), cargo[0]!.amount];
+  if (saved !== sum - sum / 200n || saved < 9_900n * XLM) throw new Error(`the haven holds ${saved} of ${sum}`);
+
+  // The other way: no canary, but two people the owner trusts.
+  const captain = mate.payer.publicKey();
+  const crewed = { haven, canaries, crew: [finder, second.payer.publicKey()], crew_needed: 2, reward_bps: 50 };
+  ok("65", "another ordinary account boards, with a crew of two friends", await new Lifeboat(mate.qs, v2.lifeboat, token).board(captain, crewed));
+  ok("65a", "it loses its key, and both friends call distress", await theirs.distress(captain, [stranger.payer, second.payer]));
+  const before = await holds(haven);
+  const load = await theirs.cargo(captain, [token]);
+  ok("65b", "its money moves to its haven. For a distress call nobody earns anything", await theirs.evacuate(captain, load, finder));
+  if ((await holds(haven)) - before !== load[0]!.amount) throw new Error("a part of the money is missing");
+}
+
+const stories = { heist, dispute, releases, dormancy, asleep, lifeboat };
 const only = process.argv.slice(2);
 const chosen = Object.entries(stories).filter(([k]) => only.length === 0 || only.includes(k));
 const results = await Promise.allSettled(chosen.map(([, f]) => f()));

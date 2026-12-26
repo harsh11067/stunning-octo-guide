@@ -10,8 +10,11 @@ use crate::{
     store_guardians, QuantaError, MAX_HELPERS, MAX_PENDING, MAX_TRUSTED,
 };
 use quanta_shared::{Phase, PqKeyRef};
-use quanta_shared_v2::{can, Helper, ReleasePolicy, Tier, When};
+use quanta_shared_v2::{can, GuardianSet, Helper, ReleasePolicy, Tier, When};
 use soroban_sdk::{BytesN, Env, Vec};
+
+/// The longest delay in the table, for whatever would undo `two_keys`.
+pub const SLOW: u64 = 14;
 
 /// Days `change` waits when started at `tier`. `None`: this tier can't.
 pub fn delay_days(change: &Change, tier: Tier) -> Option<u64> {
@@ -22,7 +25,8 @@ pub fn delay_days(change: &Change, tier: Tier) -> Option<u64> {
         | Change::Follow(_)
         | Change::UnpinTo(_)
         | Change::Canaries(_)
-        | Change::Sunset(_) => [14, 7, 3],
+        | Change::TwoKeys(_)
+        | Change::Sunset(_) => [SLOW, 7, 3],
         // Guardians replace keys through a recovery, which the owner can veto.
         // They don't get to choose their successors.
         Change::Guardians(_) => [7, 0, 1],
@@ -43,6 +47,7 @@ fn tightens(env: &Env, cfg: &Config, change: &Change) -> bool {
     match change {
         Change::Budget(c) => c.per_day <= budget::per_day(env, &c.token),
         Change::Untrust(_) => true,
+        Change::TwoKeys(on) => *on || !cfg.two_keys,
         Change::Canaries(new) => cfg.canaries.iter().all(|c| new.contains(c)),
         Change::Sunset(l) => cfg.classical_sunset.is_none_or(|now| *l <= now),
         Change::Helpers(new) => new.iter().all(|h| within(&h, &cfg.helpers)),
@@ -74,7 +79,17 @@ fn validate(env: &Env, cfg: &Config, change: &Change) -> Result<(), QuantaError>
         Change::Trust(a) if cfg.trusted.len() >= MAX_TRUSTED && !cfg.trusted.contains(a) => {
             return Err(QuantaError::InvalidConfig)
         }
-        Change::Guardians(g) => crate::check_guardians(g)?,
+        Change::Guardians(g) => {
+            crate::check_guardians(g)?;
+            second_key(cfg, g)?;
+        }
+        Change::TwoKeys(true) if !cfg.two_keys => {
+            let asks = Config {
+                two_keys: true,
+                ..cfg.clone()
+            };
+            second_key(&asks, &state::guardians(env))?;
+        }
         Change::Canaries(c) => lockdown::check_canaries(env, c)?,
         // Later would hand time to an attacker, and no delay makes that good.
         Change::Sunset(l) if cfg.classical_sunset.is_some_and(|now| *l > now) => {
@@ -86,6 +101,14 @@ fn validate(env: &Env, cfg: &Config, change: &Change) -> Result<(), QuantaError>
         Change::Follow(_) if cfg.registry.is_none() => return Err(QuantaError::InvalidConfig),
         Change::UnpinTo(hash) => release::ensure_approved(env, cfg, hash)?,
         _ => {}
+    }
+    Ok(())
+}
+
+/// Asking for two keys where there is only one would lock the money in.
+pub fn second_key(cfg: &Config, guardians: &GuardianSet) -> Result<(), QuantaError> {
+    if cfg.two_keys && cfg.classical.is_none() && guardians.threshold == 0 {
+        return Err(QuantaError::InvalidConfig);
     }
     Ok(())
 }
@@ -112,7 +135,12 @@ pub fn propose(
         events::Changed { id: None, change }.publish(env);
         return Ok(None);
     }
-    let days = delay_days(&change, tier).ok_or(QuantaError::NotAllowedForTier)?;
+    let mut days = delay_days(&change, tier).ok_or(QuantaError::NotAllowedForTier)?;
+    // With one stolen key a thief could else trust himself, or become the
+    // guardians, and need no second key.
+    if cfg.two_keys && tier == Tier::Owner {
+        days = days.max(SLOW);
+    }
     let mut list = state::pending(env);
     if list.len() >= MAX_PENDING {
         return Err(QuantaError::QueueFull);
@@ -173,6 +201,7 @@ pub fn apply(env: &Env, cfg: &mut Config, id: u64) -> Result<(), QuantaError> {
 fn apply_now(env: &Env, cfg: &mut Config, change: Change) -> Result<(), QuantaError> {
     match change {
         Change::Haven(a) => cfg.haven = Some(a),
+        Change::TwoKeys(on) => cfg.two_keys = on,
         Change::Guardians(g) => {
             store_guardians(env, &g)?;
             state::clear_recovery(env);

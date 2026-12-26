@@ -1,0 +1,49 @@
+# A second watchtower that doesn't depend on anybody's computer. It needs no
+# secret: what it does is open to everyone on chain, and Friendbot pays the
+# fees. GitHub may start a scheduled run some minutes late, and stops the
+# schedule after 60 days without a commit, so this is a backup and not the
+# tower to rely on.
+name: watchtower
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: watchtower
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # What it has seen and said before. Without it, it reads the last week again.
+      - uses: actions/cache@v5
+        with:
+          path: watchtower.sqlite
+          key: watchtower-${{ github.run_id }}
+          restore-keys: watchtower-
+      - name: Look once, and act
+        env:
+          WATCHTOWER_SECRET: ${{ secrets.WATCHTOWER_SECRET }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          set -o pipefail
+          npx tsx packages/watchtower/src/main.ts --once | tee tower.log
+          { echo '```'; tail -n 40 tower.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Say so in public if a real canary has tripped
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="A real quantum canary has tripped"
+          if grep -q "QUANTUM CANARY .* HAS TRIPPED" tower.log && [ -z "$(gh issue list --search "in:title \"$title\"" --state all --json number --jq '.[].number')" ]; then
+            grep "QUANTUM CANARY" tower.log | gh issue create --title "$title" --body-file -
+          fi

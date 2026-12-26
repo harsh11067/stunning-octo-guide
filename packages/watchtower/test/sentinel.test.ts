@@ -23,6 +23,7 @@ const config = (over: Partial<RescueConfig> = {}): RescueConfig => ({
   contested_until: past,
   code: { tag: "Pinned" },
   release_policy: { min_notice_secs: 1_000n, auditors: ["A"], min_auditors: 1, require_rollback_safe: true, max_deny_to_allow: 0 },
+  two_keys: false,
   day_secs: 86_400n,
   ...over,
 });
@@ -37,6 +38,7 @@ const pay = (id: number, to: string, amount: bigint, tier = 1): QueuedPayment =>
   tier,
   ready: distant,
   expires: distant,
+  confirmed: false,
 });
 const vault = (over: Partial<VaultState> = {}): VaultState => ({ id: "V", config: config(), queue: [], pending: [], balances: { T: 1_000n }, liveUntil: 10_000_000, ...over });
 const haven: PendingChange = { id: 9n, change: { tag: "Haven", values: [STRANGER] }, tier: 2, ready: later, expires: later };
@@ -63,6 +65,17 @@ describe("rules", () => {
       expect(found.map((f) => [f.key, f.action])).toEqual([["queued:V:1", undefined]]);
       expect(found[0]!.severity).toBe(q.to === STRANGER ? "critical" : "warning");
     }
+  });
+  it("doesn't spend its weekly freeze on money that can't leave without a second key", () => {
+    const careful = config({ two_keys: true });
+    const theft = pay(1, STRANGER, 900n);
+    const [only, ...none] = judge(vault({ config: careful, queue: [theft] }), now);
+    expect(none).toEqual([]);
+    expect([only!.severity, only!.action]).toEqual(["critical", undefined]);
+    expect(only!.text).toContain("can't leave without one");
+    // Someone agreed to it, or it needs nobody to.
+    expect(actions(vault({ config: careful, queue: [{ ...theft, confirmed: true }] }))).toEqual(["freeze"]);
+    expect(judge(vault({ config: careful, queue: [pay(1, FRIEND, 900n)] }), now)[0]!.text).toContain("leaves at");
   });
   it("writes amounts of XLM the way people do, and leaves other tokens alone", () => {
     const text = (amount: bigint, lumens?: string) => judge(vault({ queue: [pay(1, FRIEND, amount)] }), now, lumens)[0]!.text;

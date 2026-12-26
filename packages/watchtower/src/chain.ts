@@ -10,11 +10,13 @@ export class RpcChain implements Chain {
   readonly #payer: Keypair;
   readonly #factory: string;
   readonly #factoryV2?: string;
-  constructor(qs: QuantaSwitch, payer: Keypair, factory: string, factoryV2?: string) {
+  readonly #lifeboat?: string;
+  constructor(qs: QuantaSwitch, payer: Keypair, factory: string, factoryV2?: string, lifeboat?: string) {
     this.#qs = qs;
     this.#payer = payer;
     this.#factory = factory;
     this.#factoryV2 = factoryV2;
+    this.#lifeboat = lifeboat;
   }
 
   health() {
@@ -28,14 +30,16 @@ export class RpcChain implements Chain {
       { type: "contract", topics: [[symbol("qs2"), "*"]] },
     ];
     if (this.#factoryV2) filters.push({ type: "contract", contractIds: [this.#factoryV2], topics: [[symbol("factory2"), symbol("account_created")]] });
+    if (this.#lifeboat) filters.push({ type: "contract", contractIds: [this.#lifeboat], topics: [[symbol("lifeboat"), "*", "*"]] });
     const r = await this.#qs.server.getEvents(
       typeof from === "number" ? { filters, startLedger: from, limit } : { filters, cursor: from, limit },
     );
     const events = r.events.map((e): ChainEvent => {
-      const [ns, kind] = e.topic.map((t) => String(scValToNative(t)));
+      const [ns, kind, owner] = e.topic.map((t) => String(scValToNative(t)));
       const base = { tx: e.txHash, ledger: e.ledger };
       if (ns === "factory") return { kind: "account_created", account: (scValToNative(e.value) as string[])[0]!, ...base };
       if (ns === "factory2") return { kind: "vault_created", account: (scValToNative(e.value) as string[])[0]!, ...base };
+      if (ns === "lifeboat") return { kind: kind!, account: owner!, data: e.value.toXdr("base64"), ...base };
       return { kind: kind!, account: String(e.contractId ?? ""), data: e.value.toXdr("base64"), ...base };
     });
     // A cursor starts with a 64-bit id whose upper half is the ledger.

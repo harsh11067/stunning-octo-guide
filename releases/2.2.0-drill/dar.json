@@ -102,8 +102,8 @@
     "signatures voided: transfer of a token without a budget, signed by ML-DSA (was UseQueue)",
     "signatures voided: transfer of a token without a budget, signed by both keys (was UseQueue)"
   ],
-  "new": "d2a508b77794fb3cf9cd99e65d0ef4ff060027439b3981ee78efa7a84943bd3d",
-  "old": "6e82dc50cf5aa0efced7bd52c5478900b3a7598cb4a05781bfbbcfd590ba0159",
+  "new": "79fa8dff56ad5939a9b90b2429e32df278a0560646e8df11fcde8eee85834372",
+  "old": "c58cf8b412a3339ed78d1a252834801d4a02eb9fe1741bd124e32d25991625b6",
   "otherReason": {},
   "rollbackSafe": true,
   "states": [

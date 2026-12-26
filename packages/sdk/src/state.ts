@@ -91,6 +91,12 @@ export const balanceKey = (token: string, holder: string): xdr.LedgerKey => pers
 /** Where a v2 account keeps its queue and its pending changes. */
 export const rescueKeys = (id: string): xdr.LedgerKey[] => ["Queue", "Pending"].map((k) => persistent(id, [xdr.ScVal.scvSymbol(k)]));
 
+/** What the Lifeboat stores of one account: its plan, and a distress call if there is one. */
+export const boatKeys = (lifeboat: string, owner: string): [plan: xdr.LedgerKey, distress: xdr.LedgerKey] => {
+  const key = (k: string) => persistent(lifeboat, [xdr.ScVal.scvSymbol(k), Address.fromString(owner).toScVal()]);
+  return [key("Boat"), key("Distress")];
+};
+
 /** The entry behind a CAP-85 tag: which code everyone who follows it runs. */
 export const executableTagKey = (ref: xdr.ContractExecutableExternalRef): xdr.LedgerKey =>
   xdr.LedgerKey.contractData(

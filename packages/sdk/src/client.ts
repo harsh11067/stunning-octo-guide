@@ -20,6 +20,7 @@ import {
   CANARY_SPEC,
   FACTORY_SPEC,
   INCIDENTS_SPEC,
+  LIFEBOAT_SPEC,
   POLICY_SPEC,
   RELEASES_SPEC,
   RESCUE_FACTORY_SPEC,
@@ -37,6 +38,7 @@ export const specs = {
   rescueFactory: new contract.Spec(RESCUE_FACTORY_SPEC),
   releases: new contract.Spec(RELEASES_SPEC),
   incidents: new contract.Spec(INCIDENTS_SPEC),
+  lifeboat: new contract.Spec(LIFEBOAT_SPEC),
 };
 
 export interface SpendLimit {

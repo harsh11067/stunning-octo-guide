@@ -25,6 +25,33 @@ test("the owner is robbed, says so in time, and keeps the money", async ({ page 
   await expect(at(page, "account")).toHaveText("0");
 });
 
+test("with two keys nobody has to watch, and a thief gets nothing at all", async ({ page }) => {
+  await page.goto("/#/rescue");
+  await button(page, "Two keys for strangers").click();
+  await button(page, "Hand over the key").click();
+  await expect(page.getByTestId("heist")).toHaveAttribute("data-stage", "race", { timeout: 120_000 });
+  await expect(at(page, "waiting")).toHaveText("1,000");
+  await expect(at(page, "thief")).toHaveText("0");
+  // And now nobody does anything.
+  await expect(page.getByText("You kept 1,000 of 1,000 XLM.")).toBeVisible({ timeout: 150_000 });
+  await expect(page.getByTestId("events")).toContainText("Two different keys have to want this payment");
+});
+
+test("an ordinary account is saved by a stranger while its owner sleeps", async ({ page }) => {
+  await page.goto("/#/lifeboat");
+  const voyage = page.getByTestId("voyage");
+  await button(page, "Put someone to sleep").click();
+  await expect(voyage).toHaveAttribute("data-stage", "calm", { timeout: 120_000 });
+  await button(page, "Try to move it now").click();
+  await expect(voyage).toContainText("so the money stays where it is", { timeout: 60_000 });
+  await button(page, "Break Ed25519").click();
+  await button(page, "Carry it to the haven").click({ timeout: 60_000 });
+  await expect(voyage).toHaveAttribute("data-stage", "saved", { timeout: 60_000 });
+  await expect(page.getByTestId("in-owner").locator("b")).toHaveText(/^1\.5$/);
+  await expect(page.getByTestId("in-haven").locator("b")).toHaveText(/^9,9\d\d\./);
+  await expect(page.getByTestId("in-reward").locator("b")).toHaveText(/^49\./);
+});
+
 test("a guardian only buys time, and nobody else says a word", async ({ page }) => {
   await rob(page);
   await expect(page.getByTestId("countdown")).toHaveText(/^0:0\d$/, { timeout: 90_000 });

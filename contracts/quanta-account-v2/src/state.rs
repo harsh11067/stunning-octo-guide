@@ -55,6 +55,9 @@ pub struct Config {
     pub registry: Option<Address>,
     pub code: CodeMode,
     pub release_policy: ReleasePolicy,
+    /// Money goes to an address the account doesn't know only if two different
+    /// keys want it, and the Ed25519 key alone pays nobody at once.
+    pub two_keys: bool,
     pub day_secs: u64,
     pub next_id: u64,
 }
@@ -189,6 +192,8 @@ pub struct Queued {
     pub amount: i128,
     pub kind: QueueKind,
     pub tier: Tier,
+    /// A second kind of key has agreed. Only asked for with `two_keys`.
+    pub confirmed: bool,
     pub ready: When,
     /// Nobody can execute it after this. An old item must not sleep for years.
     pub expires: When,
@@ -212,6 +217,7 @@ pub enum Change {
     ReleasePolicy(ReleasePolicy),
     Follow(Ring),
     UnpinTo(BytesN<32>),
+    TwoKeys(bool),
 }
 
 #[contracttype]

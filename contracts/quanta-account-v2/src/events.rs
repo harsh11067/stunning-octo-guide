@@ -53,6 +53,13 @@ pub struct Cancelled {
     pub by: Tier,
 }
 
+/// A second kind of key agreed to a queued payment.
+#[contractevent(topics = ["qs2", "confirmed"], data_format = "vec")]
+pub struct Confirmed {
+    pub id: u64,
+    pub by: Tier,
+}
+
 #[contractevent(topics = ["qs2", "pending"], data_format = "vec")]
 pub struct ChangePending {
     pub id: u64,

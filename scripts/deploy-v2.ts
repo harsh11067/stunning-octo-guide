@@ -1,6 +1,6 @@
 /**
- * Uploads the v2 contracts and creates the two that everyone shares: the
- * factory and the incident registry. Adds a `v2` section to deployments.json
+ * Uploads the v2 contracts and creates the three that everyone shares: the
+ * factory, the incident registry and the lifeboat. Adds a `v2` section to deployments.json
  * and leaves v1 alone. The demo creates a release registry of its own.
  */
 import { createHash } from "node:crypto";
@@ -25,12 +25,14 @@ for (const [name, path] of Object.entries(WASM_V2) as [WasmV2, string][]) {
 }
 const factory = await createContract(qs, wasm.factory, specs.rescueFactory.funcArgsToScVals("__constructor", { account_wasm: wasm.account }));
 const incidents = await createContract(qs, wasm.incidents, []);
+const lifeboat = await createContract(qs, wasm.lifeboat, []);
 saveDeployments({
   ...loadDeployments(),
   v2: {
     deployed_at: new Date().toISOString(),
     factory: scValToNative(report("create factory", factory).value!),
     incidents: scValToNative(report("create incident registry", incidents).value!),
+    lifeboat: scValToNative(report("create lifeboat", lifeboat).value!),
     wasm: Object.fromEntries(Object.entries(wasm).map(([k, v]) => [k, toHex(v)])) as Record<WasmV2, string>,
   },
 });

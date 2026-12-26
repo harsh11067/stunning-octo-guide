@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { QuantaSwitch } from "@quantaswitch/sdk";
 import { Keypair, Networks } from "@stellar/stellar-sdk";
 import { RpcChain } from "./chain.ts";
-import { type AlertSink, Sentinel, Watchtower } from "./index.ts";
+import { type AlertSink, Lookout, RpcBoats, Sentinel, Watchtower } from "./index.ts";
 import { consoleSink, telegram, webhook } from "./sinks.ts";
 import { SqliteStore } from "./store.ts";
 import { RpcVaults } from "./vaults.ts";
@@ -23,11 +23,14 @@ if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) sinks.push(telegram(env.TELE
 const store = new SqliteStore(env.WATCHTOWER_DB ?? "watchtower.sqlite");
 for (const id of env.WATCH_ACCOUNTS?.split(",") ?? []) store.addAccount(id.trim());
 for (const id of env.WATCH_VAULTS?.split(",") ?? []) store.addVault(id.trim());
-const chain = new RpcChain(qs, payer, deployments.factory, deployments.v2?.factory);
+for (const id of env.WATCH_BOATS?.split(",") ?? []) store.addBoat(id.trim());
+const chain = new RpcChain(qs, payer, deployments.factory, deployments.v2?.factory, deployments.v2?.lifeboat);
 const vaults = new RpcVaults(qs, payer, [deployments.native_token], (id) => chain.extendTtl(id));
 console.log(`Owners who name ${vaults.helper} as a helper let this Sentinel freeze or rescue their account`);
+const boats = deployments.v2?.lifeboat && new RpcBoats(qs, deployments.v2.lifeboat, deployments.native_token, payer.publicKey());
 const tower = new Watchtower(chain, store, sinks, {
   sentinel: new Sentinel(vaults, store, { lumens: deployments.native_token }),
+  lookout: boats && new Lookout(boats, store),
   trustedCanaries: [deployments.canary_ed25519, deployments.canary_p256],
 });
 
@@ -35,7 +38,7 @@ const once = process.argv.includes("--once");
 do {
   try {
     await tower.tick();
-    console.log(`${new Date().toISOString()} ledger ${store.lastLedger()}, watching ${store.accounts().length} accounts`);
+    console.log(`${new Date().toISOString()} ledger ${store.lastLedger()}, watching ${store.accounts().length + store.vaults().length} accounts and ${store.boats().length} lifeboats`);
   } catch (e) {
     console.error("tick failed, retrying:", e);
     if (once) process.exitCode = 1;

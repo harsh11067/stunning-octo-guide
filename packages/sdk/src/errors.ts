@@ -1,5 +1,5 @@
 import { StrKey, contract, type xdr } from "@stellar/stellar-sdk";
-import { ACCOUNT_SPEC, CANARY_SPEC, INCIDENTS_SPEC, POLICY_SPEC, RELEASES_SPEC, RESCUE_FACTORY_SPEC, RESCUE_SPEC, VERIFIER_SPEC } from "./specs.generated.ts";
+import { ACCOUNT_SPEC, CANARY_SPEC, INCIDENTS_SPEC, LIFEBOAT_SPEC, POLICY_SPEC, RELEASES_SPEC, RESCUE_FACTORY_SPEC, RESCUE_SPEC, VERIFIER_SPEC } from "./specs.generated.ts";
 
 const table = (spec: string[]): Map<number, string> =>
   new Map(new contract.Spec(spec).errorCases().map((c) => [c.value, String(c.name)]));
@@ -16,6 +16,7 @@ export const RESCUE_ERRORS = table(RESCUE_SPEC);
 export const RESCUE_FACTORY_ERRORS = table(RESCUE_FACTORY_SPEC);
 export const RELEASE_ERRORS = table(RELEASES_SPEC);
 export const INCIDENT_ERRORS = table(INCIDENTS_SPEC);
+export const LIFEBOAT_ERRORS = table(LIFEBOAT_SPEC);
 
 export class QuantaError extends Error {
   /** Contract error name, `"InvalidSignature"`, `"NonceUsed"` or `"Unknown"`. */

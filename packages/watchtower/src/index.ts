@@ -1,6 +1,7 @@
 import { act } from "./act.ts";
 import type { Alert, AlertSink, Chain, Store } from "./types.ts";
 
+export * from "./boats.ts";
 export * from "./sentinel.ts";
 export * from "./types.ts";
 
@@ -19,6 +20,8 @@ export interface Options {
   trustedCanaries: string[];
   /** Looks after the v2 accounts in the same store. */
   sentinel?: { reconcile(): Promise<void> };
+  /** Looks after ordinary accounts in the Lifeboat. */
+  lookout?: { reconcile(): Promise<void> };
 }
 export const DEFAULTS: Options = {
   ttlThreshold: 20 * 17_280,
@@ -49,13 +52,12 @@ export class Watchtower {
 
   async tick(): Promise<void> {
     await this.ingest();
-    // Whatever fails, the alerts raised so far still go out.
-    try {
-      await this.reconcile();
-      await this.#o.sentinel?.reconcile();
-    } finally {
-      await this.#deliver();
-    }
+    // One that fails must not keep the others from saving somebody. Ordinary
+    // accounts come first: nothing else slows down who forges their key.
+    const failed: unknown[] = [];
+    for (const watch of [this.#o.lookout, this, this.#o.sentinel]) await watch?.reconcile().catch((e: unknown) => failed.push(e));
+    await this.#deliver();
+    if (failed.length > 0) throw failed.length === 1 ? failed[0] : new AggregateError(failed, "several checks failed");
   }
 
   /** Reads all events since the last tick, and says so if some are gone. */
@@ -78,7 +80,10 @@ export class Watchtower {
       for (const e of page.events) {
         if (e.kind === "account_created") this.#store.addAccount(e.account);
         else if (e.kind === "vault_created") this.#store.addVault(e.account);
-        else this.#store.audit(e);
+        else {
+          if (e.kind === "boarded") this.#store.addBoat(e.account);
+          this.#store.audit(e);
+        }
       }
       if (page.scannedTo >= latestLedger && page.events.length < this.#o.pageLimit) break;
       if (page.cursor === cursor) throw new Error("the event cursor is not advancing");

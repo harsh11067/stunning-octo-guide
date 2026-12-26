@@ -85,6 +85,8 @@ class PageStore implements Store {
   setLastLedger() {}
   addAccount() {}
   addVault() {}
+  boats = () => [];
+  addBoat() {}
   markDelivered() {}
 }
 
@@ -100,10 +102,11 @@ export class Heist {
   readonly #guardian: Guardian;
   readonly #thief: Keypair;
   readonly #tell: (e: HeistEvent) => void;
+  readonly #careful: boolean;
   readonly #store: PageStore;
   readonly #sentinel: Sentinel;
 
-  private constructor(o: { hot: RescueAccount; haven: RescueAccount; qs: QuantaSwitch; payer: Keypair; ed: Keypair; pq: PqKey; guardian: Guardian; thief: Keypair; helper: Keypair; tell: (e: HeistEvent) => void }) {
+  private constructor(o: { hot: RescueAccount; haven: RescueAccount; qs: QuantaSwitch; payer: Keypair; ed: Keypair; pq: PqKey; guardian: Guardian; thief: Keypair; helper: Keypair; tell: (e: HeistEvent) => void; careful: boolean }) {
     this.hot = o.hot;
     this.haven = o.haven;
     this.#qs = o.qs;
@@ -113,6 +116,7 @@ export class Heist {
     this.#guardian = o.guardian;
     this.#thief = o.thief;
     this.#tell = o.tell;
+    this.#careful = o.careful;
     const did: Record<string, string> = {
       freeze: "Froze the account for a day, and waits for you",
       sweep: "One day left and not a word from you: everything is in your haven now",
@@ -126,7 +130,8 @@ export class Heist {
     this.#sentinel = new Sentinel(vaults, this.#store, { lumens: d.native_token, ttlThreshold: 0 });
   }
 
-  static async open(tell: (e: HeistEvent) => void): Promise<Heist> {
+  /** `careful` turns on two-key mode before the thief arrives. */
+  static async open(tell: (e: HeistEvent) => void, careful = false): Promise<Heist> {
     const { key: payer, qs } = await visitorClient();
     const [ed, thief, g1, g2, helper] = [Keypair.random(), Keypair.random(), Keypair.random(), Keypair.random(), Keypair.random()];
     const [pq, cold] = [PqKey.random(), PqKey.random()];
@@ -162,7 +167,12 @@ export class Heist {
     step("Putting 1,000 test XLM in");
     const filled = await qs.transfer(d.native_token, payer.publicKey(), pair.hot.id, TOTAL, payer);
     tell({ who: "setup", text: "1,000 test XLM in the account", hash: filled.hash });
-    return new Heist({ hot: pair.hot, haven: pair.haven, qs, payer, ed, pq, guardian: guards[0]!, thief, helper, tell });
+    if (careful) {
+      step("Turning on two-key mode");
+      const on = await pair.hot.propose({ tag: "TwoKeys", values: [true] }, rescueKey.both(ed, pq));
+      tell({ who: "you", text: "Two-key mode on. A stranger gets money only if two different keys want it", hash: on.hash });
+    }
+    return new Heist({ hot: pair.hot, haven: pair.haven, qs, payer, ed, pq, guardian: guards[0]!, thief, helper, tell, careful });
   }
 
   async board(): Promise<Board> {
@@ -220,11 +230,19 @@ export class Heist {
     step("The thief tries to take everything");
     await this.#attempt("Pays all 1,000 XLM to themself", await this.#pay(TOTAL));
     step("The thief takes what goes at once");
+    if (this.#careful) {
+      await this.#attempt(`Asks for ${xlm(INSTANT)} XLM of the daily budget instead`, await this.#pay(INSTANT));
+      await this.#queueUp(TOTAL);
+      return;
+    }
     const quick = await this.hot.pay(d.native_token, this.#thief.publicKey(), INSTANT, this.#stolen);
     this.#tell({ who: "thief", text: `Takes ${xlm(INSTANT)} XLM, all that may leave at once today`, hash: quick.hash });
+    await this.#queueUp(TOTAL - INSTANT);
+  }
+  async #queueUp(n: bigint): Promise<void> {
     step("The thief queues the rest");
-    const rest = await this.hot.queueTransfer(d.native_token, this.#thief.publicKey(), TOTAL - INSTANT, this.#stolen);
-    this.#tell({ who: "thief", text: `Queues the other ${xlm(TOTAL - INSTANT)} XLM, because there is no other way out`, hash: rest.hash });
+    const rest = await this.hot.queueTransfer(d.native_token, this.#thief.publicKey(), n, this.#stolen);
+    this.#tell({ who: "thief", text: `Queues ${n === TOTAL ? "all" : "the other"} ${xlm(n)} XLM, because there is no other way out`, hash: rest.hash });
   }
 
   /** Resolves to whether the money left. */

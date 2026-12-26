@@ -158,7 +158,8 @@ export type Change =
   | { tag: "BreakGlass" | "UnpinTo"; values: [Uint8Array] }
   | { tag: "Helpers"; values: [Helper[]] }
   | { tag: "ReleasePolicy"; values: [ReleasePolicy] }
-  | { tag: "Follow"; values: [Ring] };
+  | { tag: "Follow"; values: [Ring] }
+  | { tag: "TwoKeys"; values: [boolean] };
 
 export interface QueuedPayment {
   id: bigint;
@@ -169,6 +170,8 @@ export interface QueuedPayment {
   tier: number;
   ready: When;
   expires: When;
+  /** A second key agreed to it. It has to in an account with `two_keys`. */
+  confirmed: boolean;
 }
 export interface PendingChange {
   id: bigint;
@@ -196,6 +199,8 @@ export interface RescueConfig {
   registry?: string;
   code: CodeMode;
   release_policy: ReleasePolicy;
+  /** Money goes to an unknown address only if two different keys want it. */
+  two_keys: boolean;
   day_secs: bigint;
 }
 export interface Stage {
@@ -305,6 +310,10 @@ export class RescueAccount {
   async queueTransfer(token: string, to: string, amount: bigint, key: RescueKey): Promise<TxResult & { id: bigint }> {
     const r = await this.call("queue_transfer", { by: key.by, token, to, amount }, key);
     return { ...r, id: unwrap(specs.rescue.funcResToNative("queue_transfer", r.value!)) as bigint };
+  }
+  /** Agrees to a payment that another key started. */
+  confirm(id: bigint, key: RescueKey): Promise<TxResult> {
+    return this.call("confirm", { by: key.by, id }, key);
   }
   /** Permissionless once the delay is over. */
   executeQueued(id: bigint): Promise<TxResult> {

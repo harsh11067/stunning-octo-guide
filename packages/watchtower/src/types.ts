@@ -3,7 +3,7 @@ import type { AccountState } from "@quantaswitch/sdk";
 export type { AccountState };
 
 export type ChainEvent =
-  | { kind: "account_created" | "vault_created"; account: string; tx: string; ledger: number }
+  | { kind: "account_created" | "vault_created" | "boarded"; account: string; tx: string; ledger: number }
   | { kind: string; account: string; tx: string; ledger?: number; data?: string };
 
 export interface Chain {
@@ -34,6 +34,9 @@ export interface Store {
   /** v2 accounts. */
   vaults(): string[];
   addVault(id: string): void;
+  /** Ordinary accounts that boarded the Lifeboat. */
+  boats(): string[];
+  addBoat(owner: string): void;
   audit(e: ChainEvent): void;
   queueAlert(a: Alert): void;
   pendingAlerts(): Alert[];

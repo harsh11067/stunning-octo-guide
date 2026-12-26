@@ -44,6 +44,11 @@ const MEANING: Record<string, string> = {
   NeverActive: "This account has never sent anything, so Stellar would accept the plan at once. Send any payment first.",
   NothingToMove: "This account holds nothing beyond the reserve that Stellar keeps.",
   BadDestination: "Choose another account to receive it, one that starts with G.",
+  NotConfirmed: "Two different keys have to want this payment, and only one of them does.",
+  Calm: "No canary has tripped and nobody has called distress, so the money stays where it is.",
+  NotAboard: "This account has no lifeboat.",
+  BadHaven: "The haven has to be a contract account that exists already.",
+  InvalidPlan: "The contract didn't accept this plan. Every crew member may be named only once, and you can't be your own crew.",
   SessionScope: "A session key can only send tokens it has a limit for.",
 };
 export const meaning = (code: string): string => MEANING[code] ?? `The contract refused it (${code}).`;

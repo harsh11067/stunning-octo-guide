@@ -7,6 +7,7 @@ const PAGES = [
   ["Radar", "See what an address gives away"],
   ["Canary", "Two alarms nobody holds the key to"],
   ["Rescue", "They have your key. Not your money."],
+  ["Lifeboat", "A way out for the account you have"],
   ["Releases", "New code has to ask you"],
   ["Recovery", "Lose the key, keep the account"],
   ["Network", "What is happening right now"],

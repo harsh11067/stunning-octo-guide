@@ -18,6 +18,7 @@ quanta-account-v2 = { path = "../quanta-account-v2" }
 release-registry = { path = "../release-registry" }
 quanta-factory-v2 = { path = "../quanta-factory-v2" }
 incident-registry = { path = "../incident-registry" }
+lifeboat = { path = "../lifeboat" }
 mldsa-verifier = { path = "../mldsa-verifier" }
 canary-policy = { path = "../canary-policy" }
 ml-dsa = { workspace = true }

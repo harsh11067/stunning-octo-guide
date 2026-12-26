@@ -6,7 +6,7 @@ import { meaning } from "../lib/errors.ts";
 import { type Board, DRILL_DAY, type Defence, Heist, type HeistEvent } from "../lib/heist.ts";
 import { EXAMPLE, type Inspection, inspect } from "../lib/inspect.ts";
 import { run, useStore } from "../lib/store.ts";
-import { Page, type PageProps, useLoad } from "./Page.tsx";
+import { Choice, Page, type PageProps, useLoad } from "./Page.tsx";
 
 export default function Rescue({ look, scene, ready }: PageProps) {
   return (
@@ -21,7 +21,8 @@ export default function Rescue({ look, scene, ready }: PageProps) {
         <section className="panel">
           <h2>What you can still lose</h2>
           <p>The instant budget. You choose it, per token and per day, and every key shares the same one. Whatever stays under it is gone before anybody can react, like cash in a pocket.</p>
-          <p>And everything, if nobody looks. The waiting time only helps when someone is watching. That is what the Sentinel is for: it reads every queue, writes to you, and can freeze the account if you gave it that right. It can never send your money anywhere but your haven.</p>
+          <p>And everything, if nobody looks. The waiting time only helps when someone is watching. The Sentinel does that: it reads every queue, writes to you, and can freeze the account if you gave it that right. It can never send your money anywhere but your haven.</p>
+          <p><strong className="goldtext">Two-key mode</strong> closes both holes for a stolen Ed25519 key. That key alone then pays nothing at once, and money for an unknown address waits for a second key, however long that takes. The price: you sign twice for a new address, or trust it beforehand. With your ML-DSA key a thief still gets the budget, and could turn the mode off, which takes 14 days.</p>
         </section>
         <section className="panel">
           <h2>What stays with you</h2>
@@ -49,6 +50,8 @@ function Drill({ onAlarm, onCalm }: { onAlarm(): void; onCalm(): void }) {
   const [now, setNow] = useState(Date.now());
   const [triedFrozen, setTriedFrozen] = useState(false);
   const [asleep, setAsleep] = useState(false);
+  const [triedAlone, setTriedAlone] = useState(false);
+  const [keys, setKeys] = useState<"one" | "two">("one");
   const [letters, setLetters] = useState<string[]>([]);
   const read = async () => setBoard(await heist.current!.board());
 
@@ -65,10 +68,11 @@ function Drill({ onAlarm, onCalm }: { onAlarm(): void; onCalm(): void }) {
     setBoard(undefined);
     setTriedFrozen(false);
     setAsleep(false);
+    setTriedAlone(false);
     setLetters([]);
     setStage("idle");
     void run("Getting a throwaway account", async () => {
-      heist.current = await Heist.open((e) => setEvents((all) => [...all, e]));
+      heist.current = await Heist.open((e) => setEvents((all) => [...all, e]), keys === "two");
       await read();
       await heist.current.rob();
       await read();
@@ -111,7 +115,8 @@ function Drill({ onAlarm, onCalm }: { onAlarm(): void; onCalm(): void }) {
       const gone = await heist.current!.collect(item.id);
       await read();
       if (gone) setStage("lost");
-      else if (asleep && !frozen) {
+      else if ((asleep || keys === "two") && !frozen) {
+        setTriedAlone(keys === "two");
         setStage("saved");
         onCalm();
       }
@@ -160,18 +165,19 @@ function Drill({ onAlarm, onCalm }: { onAlarm(): void; onCalm(): void }) {
           {letters.map((l) => <li key={l}>{l}</li>)}
         </ul>
       )}
+      {stage === "race" && keys === "two" && <p className="note">Go ahead and do nothing. No Sentinel is running for this account, and nobody will call this off.</p>}
       {stage === "race" && !asleep && (
         <ul className="choices" aria-label="Your moves">
           <Move name="It wasn't me" gold busy={!!busy} onClick={() => defend("stop")}>Calls off everything, voids every signature made so far, and freezes the account for a day. One tap, one signature.</Move>
           <Move name="Call off this payment" busy={!!busy} onClick={() => defend("cancel")}>Only stops this one. The thief can queue another.</Move>
           <Move name="Ask a guardian" busy={!!busy || frozen || triedFrozen} onClick={() => defend("guardian")}>One guardian can freeze the account for a day, once a week. It buys time and nothing else.</Move>
           <Move name="Send it all to the haven" busy={!!busy} onClick={() => defend("haven")}>Moves everything to the account whose key the thief can't have.</Move>
-          <Move name="Sleep through it" busy={!!busy} onClick={() => setAsleep(true)}>Do nothing at all, and let your Sentinel handle it.</Move>
+          {keys === "one" && <Move name="Sleep through it" busy={!!busy} onClick={() => setAsleep(true)}>Do nothing at all, and let your Sentinel handle it.</Move>}
         </ul>
       )}
       {stage === "saved" && board && (
         <div className="note good" role="status">
-          <p><strong>You kept {xlm(kept)} of 1,000 XLM.</strong> {asleep ? "And you never woke up. The Sentinel froze the account, waited for you as long as it could, and then moved the money to your haven." : "The thief left with the instant budget and came back for the rest in vain."}</p>
+          <p><strong>You kept {xlm(kept)} of 1,000 XLM.</strong> {keys === "two" && triedAlone ? "Nobody was watching and nobody said a word. The wait was over, and the money still didn't leave, because only one key wanted it to." : asleep ? "And you never woke up. The Sentinel froze the account, waited for you as long as it could, and then moved the money to your haven." : keys === "two" ? "The thief left with nothing." : "The thief left with the instant budget and came back for the rest in vain."}</p>
         </div>
       )}
       {stage === "lost" && <p className="note bad" role="status"><strong>The thief got away with it.</strong> {triedFrozen ? "The freeze ran out before anybody called the payment off." : "The wait was over and nobody had said a word."} A real account waits three days for this, and the Sentinel writes to you in the first minute.</p>}
@@ -187,6 +193,7 @@ function Drill({ onAlarm, onCalm }: { onAlarm(): void; onCalm(): void }) {
         </ol>
       )}
       <div className="row">
+        {stage !== "race" && <Choice label="How is the account set up?" options={[["one", "As usual"], ["two", "Two keys for strangers"]]} value={keys} onChange={(k) => { setKeys(k); setEvents([]); setBoard(undefined); setStage("idle"); }} />}
         {stage !== "race" && <button type="button" className="btn gold" disabled={!!busy} onClick={start}>{events.length > 0 ? "Get robbed again" : "Hand over the key"}</button>}
         {stage === "saved" && board && board.account > 0n && <button type="button" className="btn line" disabled={!!busy} onClick={() => defend("haven")}>Move the rest to the haven</button>}
         {heist.current && events.length > 0 && <Id id={heist.current.hot.id} />}

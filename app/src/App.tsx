@@ -9,6 +9,7 @@ const PAGES = {
   radar: ["Radar", lazy(() => import("./pages/Radar.tsx"))],
   canary: ["Canary", lazy(() => import("./pages/Canary.tsx"))],
   rescue: ["Rescue", lazy(() => import("./pages/Rescue.tsx"))],
+  lifeboat: ["Lifeboat", lazy(() => import("./pages/Lifeboat.tsx"))],
   releases: ["Releases", lazy(() => import("./pages/Releases.tsx"))],
   recovery: ["Recovery", lazy(() => import("./pages/Recovery.tsx"))],
   network: ["Network", lazy(() => import("./pages/Network.tsx"))],

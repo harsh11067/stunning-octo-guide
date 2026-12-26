@@ -65,9 +65,10 @@ const DESCRIBE: Record<Change["tag"], string> = {
   ReleasePolicy: "accept more releases",
   Follow: "follow a release ring",
   UnpinTo: "run other code",
+  TwoKeys: "let one key alone send money to unknown addresses",
 };
 /** Changes that decide who ends up with the money. */
-const GRAVE: Change["tag"][] = ["Haven", "OwnerKey", "Guardians", "BreakGlass", "UnpinTo"];
+const GRAVE: Change["tag"][] = ["Haven", "OwnerKey", "Guardians", "BreakGlass", "UnpinTo", "TwoKeys"];
 
 /** Everything worth saying about an account, worst rule first. Pure. `lumens` is the address of XLM. */
 export function judge(v: VaultState, now: { secs: bigint; ledger: number }, lumens?: string): Finding[] {
@@ -79,13 +80,15 @@ export function judge(v: VaultState, now: { secs: bigint; ledger: number }, lume
   const { config: c } = v;
   const contested = !reached(c.contested_until, now);
   const known = (to: string) => to === c.haven || c.trusted.includes(to);
-  const strangers = v.queue.filter((q) => !known(q.to));
+  /** It can't leave: a second key would have to agree first. */
+  const held = (q: QueuedPayment) => c.two_keys && !q.confirmed && !known(q.to);
+  const strangers = v.queue.filter((q) => !known(q.to) && !held(q));
 
   const waiting = new Map<string, bigint>();
   for (const q of strangers) if (q.tier <= 1) waiting.set(q.token, (waiting.get(q.token) ?? 0n) + q.amount);
   for (const [token, sum] of waiting) {
-    const held = v.balances[token] ?? 0n;
-    if (held === 0n || sum * 2n <= held) continue;
+    const has = v.balances[token] ?? 0n;
+    if (has === 0n || sum * 2n <= has) continue;
     const drain = `The Ed25519 key of ${v.id} is moving over half of its ${name(token)} to addresses it doesn't know`;
     const last = strangers.at(-1)!.id;
     out.push({ key: `drain:${v.id}:${token}:${last}`, severity: "critical", text: `${drain}.`, action: "freeze" });
@@ -100,12 +103,17 @@ export function judge(v: VaultState, now: { secs: bigint; ledger: number }, lume
   if (strangers.length > 0 && v.pending.some((p) => p.change.tag === "Haven"))
     out.push({ key: `escape:${v.id}`, severity: "critical", text: `${v.id} is changing its haven while money is waiting to leave.`, action: "freeze" });
 
-  for (const q of v.queue)
+  for (const q of v.queue) {
+    if (held(q)) {
+      out.push({ key: `queued:${v.id}:${q.id}`, severity: "critical", text: `${v.id}: a payment of ${money(q.token, q.amount)} to ${q.to} waits for a second key. Started by: ${TIERS[q.tier]}. It can't leave without one. Confirm item ${q.id} with another key, or cancel it if this wasn't you.` });
+      continue;
+    }
     out.push({
       key: `queued:${v.id}:${q.id}`,
       severity: known(q.to) ? "warning" : "critical",
       text: `${v.id}: a payment of ${money(q.token, q.amount)} to ${q.to} leaves at ${at(q.ready)}. Started by: ${TIERS[q.tier]}. Cancel item ${q.id} if this wasn't you.${q.tier <= 1 && !known(q.to) ? " If it was, start it with your ML-DSA key instead, so that nobody takes it for a theft." : ""}`,
     });
+  }
   for (const p of v.pending)
     out.push({
       key: `pending:${v.id}:${p.id}`,

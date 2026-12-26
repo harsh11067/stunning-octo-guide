@@ -27,6 +27,7 @@ export const WASM_V2 = {
   factory: "target/wasm/quanta_factory_v2.wasm",
   registry: "target/wasm/release_registry.wasm",
   incidents: "target/wasm/incident_registry.wasm",
+  lifeboat: "target/wasm/lifeboat.wasm",
   drill_2_1: "target/wasm/drill/quanta_account_v2_1.wasm",
   drill_evil: "target/wasm/drill/quanta_account_v2_evil.wasm",
 } as const;
@@ -35,6 +36,7 @@ export interface DeploymentsV2 {
   deployed_at: string;
   factory: string;
   incidents: string;
+  lifeboat: string;
   wasm: Record<WasmV2, string>;
 }
 

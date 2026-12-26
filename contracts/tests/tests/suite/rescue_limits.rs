@@ -32,6 +32,7 @@ fn every_change_waits_as_long_as_the_table_says() {
         (Change::UnpinTo(hash.clone()), slow),
         (Change::Canaries(vec![env]), slow),
         (Change::Sunset(1), slow),
+        (Change::TwoKeys(false), slow),
         (
             Change::Guardians(guardian_set(&v.w, &[0], 1)),
             [Some(7), None, Some(1)],

@@ -13,4 +13,4 @@ storage readable both ways   true
   opened  armed: burn 101, signed by both keys (was UseQueue)
   opened  armed: transfer 1000000, signed by Ed25519 (was UseQueue)
   opened  armed: transfer 1000000, signed by ML-DSA (was UseQueue)
-report hash   e0d432a31ec08d81d1af03a97147ec77057111e4abfcde8b72212a7ef6ead42c
+report hash   43ef97004c0757c9829bfd6955e5ee248a2df90d7e883a2086154d3396eca32f

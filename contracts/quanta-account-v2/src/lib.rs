@@ -144,6 +144,7 @@ impl QuantaAccountV2 {
             registry: init.registry,
             code: init.code,
             release_policy: init.release_policy,
+            two_keys: false,
             day_secs: init.day_secs,
             next_id: 0,
         };
@@ -202,6 +203,17 @@ impl QuantaAccountV2 {
     /// Permissionless once the delay has passed.
     pub fn execute_queued(env: Env, id: u64) -> Result<(), QuantaError> {
         queue::execute(&env, &state::load(&env), id, false)
+    }
+
+    /// A second kind of key agrees to a queued payment. It still waits as long
+    /// as before. Only accounts with `two_keys` ask for this.
+    pub fn confirm(env: Env, by: By, id: u64) -> Result<(), QuantaError> {
+        let mut cfg = state::load(&env);
+        lockdown::latch(&env, &mut cfg);
+        let tier = authorize(&env, &cfg, &by)?;
+        queue::confirm(&env, tier, id)?;
+        state::save(&env, &cfg);
+        Ok(())
     }
 
     /// The guardians vouch for a large payment, so it needn't wait. Only they
@@ -404,6 +416,7 @@ impl QuantaAccountV2 {
             }
         }
         go_post_quantum(&env, &mut cfg);
+        change::second_key(&cfg, &state::guardians(&env))?;
         state::save(&env, &cfg);
         Ok(())
     }

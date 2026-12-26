@@ -438,20 +438,43 @@ impl World {
         args: &Vec<Val>,
         sign: impl FnOnce(&[u8; 32]) -> Val,
     ) -> xdr::SorobanAuthorizationEntry {
-        let nonce = self.nonce.replace(self.nonce.get() + 1);
-        let expiration = self.now() + 1_000;
+        self.entry_for(
+            who,
+            self.invocation(contract, func, args, std::vec![]),
+            sign,
+        )
+    }
+
+    /// A call to be authorized, with the calls it makes in the signer's name.
+    pub fn invocation(
+        &self,
+        contract: &Address,
+        func: &str,
+        args: &Vec<Val>,
+        calls: std::vec::Vec<xdr::SorobanAuthorizedInvocation>,
+    ) -> xdr::SorobanAuthorizedInvocation {
         let args: std::vec::Vec<ScVal> = args
             .iter()
             .map(|v| ScVal::try_from_val(&self.env, &v).unwrap())
             .collect();
-        let invocation = xdr::SorobanAuthorizedInvocation {
+        xdr::SorobanAuthorizedInvocation {
             function: xdr::SorobanAuthorizedFunction::ContractFn(xdr::InvokeContractArgs {
                 contract_address: ScAddress::from(contract),
                 function_name: func.try_into().unwrap(),
                 args: args.try_into().unwrap(),
             }),
-            sub_invocations: Default::default(),
-        };
+            sub_invocations: calls.try_into().unwrap(),
+        }
+    }
+
+    pub fn entry_for(
+        &self,
+        who: &Address,
+        invocation: xdr::SorobanAuthorizedInvocation,
+        sign: impl FnOnce(&[u8; 32]) -> Val,
+    ) -> xdr::SorobanAuthorizationEntry {
+        let nonce = self.nonce.replace(self.nonce.get() + 1);
+        let expiration = self.now() + 1_000;
         let preimage =
             xdr::HashIdPreimage::SorobanAuthorization(xdr::HashIdPreimageSorobanAuthorization {
                 network_id: xdr::Hash(NETWORK),
